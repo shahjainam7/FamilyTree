@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { CURRENT_USER } from "@/services/mock-data";
+import { useAuth } from "@/features/auth/AuthContext";
 import { getInitials } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav-config";
@@ -31,6 +31,10 @@ function SidebarContent({
   onNavigate?: () => void;
   isMobile?: boolean;
 }) {
+  const { user } = useAuth();
+  const displayName = user?.fullName ?? "Guest";
+  const displaySubtitle = user?.title ?? user?.email ?? "";
+
   return (
     <div className="flex h-full flex-col bg-cream border-r border-border">
       {/* Brand header */}
@@ -157,16 +161,16 @@ function SidebarContent({
         >
           <Avatar className="h-9 w-9 border-gold/40">
             <AvatarFallback className="bg-forest text-ivory">
-              {getInitials(CURRENT_USER.fullName)}
+              {getInitials(displayName)}
             </AvatarFallback>
           </Avatar>
           {(!collapsed || isMobile) && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">
-                {CURRENT_USER.fullName}
+                {displayName}
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                {CURRENT_USER.title ?? CURRENT_USER.email}
+                {displaySubtitle}
               </p>
             </div>
           )}

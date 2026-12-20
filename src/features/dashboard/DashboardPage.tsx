@@ -29,7 +29,7 @@ import { DeleteFamilyDialog } from "@/features/families/components/DeleteFamilyD
 import { useDashboardSummary } from "@/hooks/useDashboard";
 import { useDeleteFamily } from "@/hooks/useFamilies";
 import { useAppShell } from "@/layouts/AppShellContext";
-import { CURRENT_USER } from "@/services/mock-data";
+import { useAuth } from "@/features/auth/AuthContext";
 import {
   formatBirthdayLabel,
   formatRelativeDate,
@@ -47,6 +47,7 @@ function getGreeting(): string {
 
 export function DashboardPage() {
   const { openCreateFamily } = useAppShell();
+  const { user } = useAuth();
   const { data, isLoading, isError, error, refetch } = useDashboardSummary();
   const deleteFamily = useDeleteFamily();
 
@@ -57,7 +58,7 @@ export function DashboardPage() {
     null
   );
 
-  const firstName = CURRENT_USER.fullName.split(" ")[0];
+  const firstName = (user?.fullName ?? "there").split(" ")[0];
 
   const handleConfirmDelete = () => {
     if (!deletingFamily) return;
@@ -309,7 +310,7 @@ export function DashboardPage() {
                   return (
                     <li key={birthday.personId}>
                       <Link
-                        to={`/families/${birthday.familyId}`}
+                        to={`/families/${birthday.familyId}/persons/${birthday.personId}`}
                         className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-ivory/70"
                       >
                         <Avatar className="h-9 w-9 border-gold/40">

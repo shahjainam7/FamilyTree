@@ -20,7 +20,9 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem("familyroots_access_token");
+  const token =
+    localStorage.getItem("familyroots_access_token") ??
+    sessionStorage.getItem("familyroots_access_token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

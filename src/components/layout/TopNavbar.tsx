@@ -28,8 +28,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useFamilies } from "@/hooks/useFamilies";
+import { useAuth } from "@/features/auth/AuthContext";
 import { useAppShell } from "@/layouts/AppShellContext";
-import { CURRENT_USER } from "@/services/mock-data";
 import { getInitials, formatRelativeDate } from "@/lib/formatters";
 import { getInitialNotifications } from "@/services/notifications.service";
 import type { NotificationItem } from "@/types";
@@ -47,8 +47,11 @@ interface Crumb {
 export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const { openCreateFamily, globalSearch, setGlobalSearch } = useAppShell();
   const { data: families = [] } = useFamilies();
+  const displayName = user?.fullName ?? "Guest";
+  const displayEmail = user?.email ?? "";
 
   const [notifications, setNotifications] = React.useState<NotificationItem[]>(
     () => getInitialNotifications()
@@ -88,6 +91,19 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
           { label: "Dashboard", to: "/" },
           { label: "My Families", to: "/families" },
           { label: fam?.name ?? "Workspace" },
+        ],
+      };
+    }
+    const personMatch = path.match(/^\/families\/([^/]+)\/persons\/([^/]+)$/);
+    if (personMatch) {
+      const fam = families.find((f) => f.id === personMatch[1]);
+      return {
+        title: "Member Profile",
+        breadcrumbs: [
+          { label: "Dashboard", to: "/" },
+          { label: "My Families", to: "/families" },
+          { label: fam?.name ?? "Workspace", to: `/families/${personMatch[1]}` },
+          { label: "Profile" },
         ],
       };
     }
@@ -350,7 +366,7 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
             >
               <Avatar className="h-9 w-9 border-gold/50 transition-transform hover:scale-[1.03]">
                 <AvatarFallback className="bg-forest text-ivory">
-                  {getInitials(CURRENT_USER.fullName)}
+                  {getInitials(displayName)}
                 </AvatarFallback>
               </Avatar>
             </button>
@@ -358,10 +374,10 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
               <span className="text-sm font-semibold text-foreground">
-                {CURRENT_USER.fullName}
+                {displayName}
               </span>
               <span className="truncate text-xs text-muted-foreground">
-                {CURRENT_USER.email}
+                {displayEmail}
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -379,12 +395,11 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onSelect={() =>
-                toast.info("Authentication arrives in Phase 2", {
-                  description:
-                    "Sign-in, registration, and session logout will be connected next.",
-                })
-              }
+              onSelect={() => {
+                logout();
+                toast.success("Signed out safely");
+                navigate("/login", { replace: true });
+              }}
             >
               <LogOut className="text-muted-foreground" />
               Sign out

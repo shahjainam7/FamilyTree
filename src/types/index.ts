@@ -29,6 +29,23 @@ export interface User {
   title?: string;
 }
 
+export interface AuthSession {
+  accessToken: string;
+  user: User;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+  rememberMe?: boolean;
+}
+
+export interface RegisterPayload {
+  fullName: string;
+  email: string;
+  password: string;
+}
+
 export interface FamilyTree {
   id: string;
   name: string;
@@ -57,6 +74,13 @@ export interface UpdateFamilyPayload {
   accentTone?: FamilyTree["accentTone"];
 }
 
+export interface PersonPhoto {
+  id: string;
+  url: string;
+  caption: string;
+  uploadedAt: string;
+}
+
 export interface Person {
   id: string;
   familyId: string;
@@ -68,7 +92,36 @@ export interface Person {
   occupation?: string;
   biography?: string;
   photoUrl?: string;
+  photos?: PersonPhoto[];
   generation: number;
+}
+
+export interface CreatePersonPayload {
+  fullName: string;
+  gender: Gender;
+  birthDate?: string;
+  deathDate?: string;
+  birthplace?: string;
+  occupation?: string;
+  biography?: string;
+  photoUrl?: string;
+  generation: number;
+}
+
+export type UpdatePersonPayload = Partial<CreatePersonPayload>;
+
+export interface CreateRelationshipPayload {
+  sourcePersonId: string;
+  targetPersonId: string;
+  type: RelationshipType;
+}
+
+export interface CreateEventPayload {
+  title: string;
+  type: EventType;
+  date: string;
+  description?: string;
+  relatedPersonIds: string[];
 }
 
 export interface Relationship {

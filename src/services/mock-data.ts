@@ -85,6 +85,8 @@ export const INITIAL_PERSONS: Person[] = [
     deathDate: "2001-11-08",
     birthplace: "Montpelier, VT",
     occupation: "Cabinetmaker",
+    biography:
+      "Master cabinetmaker known across northern Vermont for hand-cut maple dining tables and cedar chests. Several pieces crafted in his workshop still live in family homes today.",
     generation: 1,
   },
   {
@@ -96,6 +98,8 @@ export const INITIAL_PERSONS: Person[] = [
     deathDate: "2008-05-19",
     birthplace: "Rutland, VT",
     occupation: "Schoolteacher",
+    biography:
+      "Devoted elementary schoolteacher for thirty-two years who kept meticulous family journals, handwritten recipe cards, and annotated photographs dating back to 1945.",
     generation: 1,
   },
   // Whitaker — Generation 2 (Grandparents)
@@ -107,6 +111,8 @@ export const INITIAL_PERSONS: Person[] = [
     birthDate: birthDateInDays(4, 1951),
     birthplace: "Burlington, VT",
     occupation: "Civil Engineer",
+    biography:
+      "Designed pedestrian bridges and town waterworks throughout New England. Enjoys restoring wooden rowboats and hosting summer gatherings by Lake Champlain.",
     generation: 2,
   },
   {

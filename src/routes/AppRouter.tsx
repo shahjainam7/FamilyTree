@@ -4,15 +4,34 @@ import { AppLayout } from "@/layouts/AppLayout";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { MyFamiliesPage } from "@/features/families/MyFamiliesPage";
 import { FamilyWorkspacePage } from "@/features/families/FamilyWorkspacePage";
+import { PersonProfilePage } from "@/features/persons/PersonProfilePage";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { RegisterPage } from "@/features/auth/RegisterPage";
+import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
 import { PhasePlaceholderPage } from "@/components/common/PhasePlaceholderPage";
 
 export function AppRouter() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
+      {/* Public authentication routes */}
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+
+      {/* Authenticated application shell */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<DashboardPage />} />
         <Route path="/families" element={<MyFamiliesPage />} />
         <Route path="/families/:familyId" element={<FamilyWorkspacePage />} />
+        <Route
+          path="/families/:familyId/persons/:personId"
+          element={<PersonProfilePage />}
+        />
         <Route
           path="/tree"
           element={

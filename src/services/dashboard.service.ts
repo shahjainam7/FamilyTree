@@ -1,7 +1,8 @@
 import type { DashboardSummary, UpcomingBirthday } from "@/types";
 import { apiClient, USE_MOCK_API } from "./api-client";
 import { loadMockActivity, loadMockFamilies } from "./families.service";
-import { INITIAL_INVITATIONS, INITIAL_PERSONS } from "./mock-data";
+import { loadMockPersons } from "./persons.service";
+import { INITIAL_INVITATIONS } from "./mock-data";
 import { formatBirthdayLabel } from "@/lib/formatters";
 
 function delay(ms = 240): Promise<void> {
@@ -30,7 +31,7 @@ export const dashboardService = {
       (inv) => inv.status === "pending" && familyMap.has(inv.familyId)
     ).length;
 
-    const upcomingBirthdays: UpcomingBirthday[] = INITIAL_PERSONS.filter(
+    const upcomingBirthdays: UpcomingBirthday[] = loadMockPersons().filter(
       (person) =>
         Boolean(person.birthDate) &&
         !person.deathDate &&

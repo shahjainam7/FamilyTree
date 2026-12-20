@@ -74,3 +74,37 @@ export function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+export function formatLifespan(birthDate?: string, deathDate?: string): string {
+  const birthYear = birthDate ? new Date(birthDate + "T00:00:00").getFullYear() : null;
+  const deathYear = deathDate ? new Date(deathDate + "T00:00:00").getFullYear() : null;
+
+  if (birthYear && deathYear) return `${birthYear} – ${deathYear}`;
+  if (birthYear) return `Born ${birthYear}`;
+  if (deathYear) return `Passed ${deathYear}`;
+  return "Dates unknown";
+}
+
+export function formatCalendarDate(isoDate?: string): string {
+  if (!isoDate) return "Not recorded";
+  const parsed = new Date(isoDate + (isoDate.includes("T") ? "" : "T00:00:00"));
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export function calculateAge(birthDate?: string, deathDate?: string): number | null {
+  if (!birthDate) return null;
+  const birth = new Date(birthDate + "T00:00:00");
+  if (Number.isNaN(birth.getTime())) return null;
+  const end = deathDate ? new Date(deathDate + "T00:00:00") : new Date();
+  let age = end.getFullYear() - birth.getFullYear();
+  const monthDiff = end.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && end.getDate() < birth.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
