@@ -1,0 +1,580 @@
+# MASTER DEVELOPMENT PROMPT – FAMILYROOTS
+
+Act as a Senior Frontend Engineer, UI/UX Designer, React Architect, and Full-Stack Integration Engineer.
+
+I want you to build a complete, production-quality frontend for a modern family tree management platform called **FamilyRoots**.
+
+This is not a simple demo or a static dashboard. It should be a functional, responsive, visually polished web application with reusable components, clean architecture, working interactions, and proper backend integration.
+
+## 1. PROJECT OVERVIEW
+
+Application name: FamilyRoots
+
+Purpose:
+
+FamilyRoots is a collaborative family tree management platform where users can:
+
+- Create multiple family trees.
+- Add, edit, and manage family members.
+- Build interactive generation-wise family trees.
+- Upload family member profile photographs.
+- Define family relationships.
+- View family history through a chronological timeline.
+- Invite relatives to collaborate.
+- Assign permissions to family members.
+- View and manage different family workspaces.
+
+The platform should initially support personal family tree management and eventually support multiple families and collaborative access.
+
+## 2. TECHNOLOGY STACK
+
+Use the following technologies:
+
+- React.js
+- TypeScript
+- Vite
+- Tailwind CSS
+- shadcn/ui
+- React Router DOM
+- React Flow (@xyflow/react)
+- ELK.js for automatic tree layout
+- Axios for API communication
+- TanStack Query for server state management
+- React Hook Form for forms
+- Zod for validation
+- Lucide React for icons
+
+Do not introduce unnecessary libraries.
+
+Use stable, compatible versions of dependencies.
+
+## 3. DESIGN DIRECTION
+
+I want a premium, modern, elegant SaaS application.
+
+The design should feel like a combination of a professional productivity dashboard and a warm family history platform.
+
+Visual identity:
+
+- Primary color: Deep forest green (#233D35)
+- Background: Warm ivory (#F7F5EF)
+- Secondary color: Soft sage (#8C9B87)
+- Accent: Muted gold (#D6B98C)
+- Cards: White or very light cream
+- Text: Dark charcoal
+
+Typography:
+
+- Headings: Playfair Display
+- Body: Inter
+
+Design principles:
+
+- Minimal and elegant.
+- Professional spacing.
+- Rounded cards.
+- Subtle shadows.
+- Consistent typography.
+- Clean icons.
+- Smooth but restrained animations.
+- Responsive layouts.
+- Excellent readability.
+
+Avoid:
+
+- Excessive gradients.
+- Too many bright colors.
+- Overloaded dashboards.
+- Unnecessary animations.
+- Generic-looking Bootstrap layouts.
+- Oversized cards.
+- Inconsistent spacing.
+- Decorative elements that interfere with functionality.
+
+Use shadcn/ui components consistently.
+
+## 4. APPLICATION LAYOUT
+
+Create a persistent dashboard layout with:
+
+### Sidebar
+
+Navigation items:
+
+1. Dashboard
+2. My Families
+3. Family Tree
+4. Timeline
+5. Invitations
+6. Settings
+
+Sidebar requirements:
+
+- FamilyRoots logo and name.
+- Icons beside navigation items.
+- Active navigation indicator.
+- Collapsible sidebar.
+- User profile section at the bottom.
+- Responsive mobile navigation.
+
+### Top Navbar
+
+Include:
+
+- Current page title.
+- Breadcrumb navigation where appropriate.
+- Search functionality.
+- Notification icon.
+- User avatar and dropdown.
+- Context-sensitive action buttons.
+
+## 5. REQUIRED PAGES
+
+Build the following pages.
+
+### PAGE 1 – Authentication
+
+Login page:
+- Email.
+- Password.
+- Remember me.
+- Forgot password.
+- Login button.
+- Registration link.
+
+Registration page:
+- Full name.
+- Email.
+- Password.
+- Confirm password.
+- Create account.
+
+Design these pages professionally with the FamilyRoots visual identity.
+
+### PAGE 2 – Dashboard
+
+Display:
+
+- Welcome message.
+- Total family trees.
+- Total family members.
+- Total generations.
+- Pending invitations.
+- Recent activity.
+- Upcoming birthdays.
+- Family tree overview cards.
+
+Add a prominent "Create Family Tree" button.
+
+Use realistic mock data during frontend development.
+
+### PAGE 3 – My Families
+
+Display all family trees as cards.
+
+Each card should contain:
+
+- Family name.
+- Description.
+- Number of members.
+- Number of generations, when available.
+- User's role.
+- Family thumbnail.
+- Last updated date.
+
+Features:
+
+- Create family tree.
+- Edit family details.
+- Delete family tree with confirmation.
+- Search family trees.
+- Open selected family workspace.
+
+### PAGE 4 – FAMILY TREE VISUALIZATION
+
+This is the most important page.
+
+Use React Flow (@xyflow/react).
+
+Create custom family member nodes with:
+
+- Profile photograph.
+- Full name.
+- Birth year.
+- Death year if applicable.
+- Relationship or generation label.
+
+Requirements:
+
+- Automatically position generations.
+- Parents above children.
+- Spouses next to each other.
+- Children below parents.
+- Display relationships using connecting edges.
+- Zoom in and out.
+- Pan across the canvas.
+- Fit tree to screen.
+- Search for a member.
+- Highlight selected member.
+- Click a member to open their profile.
+- Add a parent, spouse, or child.
+- Edit a member.
+- Support empty states.
+
+Use ELK.js for layout calculations.
+
+Do not hardcode node positions.
+
+The tree should be generated dynamically from API data.
+
+Important: Design the relationship and layout logic so it can eventually support adoption, remarriage, half-siblings, multiple spouses, and complex family structures.
+
+### PAGE 5 – FAMILY MEMBER PROFILE
+
+Create a detailed member profile page.
+
+Display:
+
+- Large profile image.
+- Full name.
+- Gender.
+- Birth date.
+- Death date.
+- Birthplace.
+- Occupation.
+- Biography.
+- Parents.
+- Spouse.
+- Children.
+- Siblings.
+
+Add tabs:
+
+1. Overview
+2. Relationships
+3. Photos
+4. Timeline
+
+Allow authorized users to edit profiles.
+
+### PAGE 6 – ADD / EDIT FAMILY MEMBER
+
+Create a polished form with:
+
+- Full name.
+- Gender.
+- Birth date.
+- Death date.
+- Birthplace.
+- Occupation.
+- Biography.
+- Profile photo upload.
+
+Add proper validation.
+
+Support image preview before uploading.
+
+Do not submit invalid forms.
+
+### PAGE 7 – FAMILY TIMELINE
+
+Create a chronological family history timeline.
+
+Event types:
+
+- Birth.
+- Marriage.
+- Graduation.
+- Anniversary.
+- Achievement.
+- Family reunion.
+- Memorial.
+- Custom events.
+
+Features:
+
+- Add event.
+- Edit event.
+- Delete event.
+- Filter by event type.
+- Filter by family member.
+- Sort chronologically.
+
+Use attractive timeline cards.
+
+### PAGE 8 – INVITATIONS
+
+Allow users to invite relatives.
+
+Features:
+
+- Enter email address.
+- Select permission role.
+- Send invitation.
+- Display pending invitations.
+- Display accepted invitations.
+- Resend invitation.
+- Cancel invitation.
+
+Roles:
+
+- Owner.
+- Admin.
+- Editor.
+- Viewer.
+
+### PAGE 9 – SETTINGS
+
+Include:
+
+- User profile.
+- Account settings.
+- Family tree settings.
+- Privacy settings.
+- Notification preferences.
+
+## 6. BACKEND INTEGRATION
+
+The backend is Python FastAPI with PostgreSQL.
+
+Create a centralized Axios API client.
+
+Use an environment variable:
+
+VITE_API_BASE_URL=http://localhost:8000
+
+Prepare API service modules for:
+
+- Authentication.
+- Families.
+- Persons.
+- Relationships.
+- Events.
+- Invitations.
+- Media uploads.
+
+Expected endpoints:
+
+POST /auth/register
+POST /auth/login
+GET /families
+POST /families
+GET /families/{id}
+POST /families/{id}/persons
+GET /families/{id}/persons
+PUT /persons/{id}
+DELETE /persons/{id}
+POST /families/{id}/relationships
+GET /families/{id}/tree
+POST /families/{id}/events
+GET /families/{id}/events
+POST /families/{id}/invitations
+
+These endpoints are expected contracts, not confirmation that the backend has already implemented them.
+
+Keep API logic separate from UI components.
+
+Use TanStack Query for fetching, caching, mutations, and invalidation.
+
+Handle:
+
+- Loading states.
+- API errors.
+- Unauthorized access.
+- Empty results.
+- Form submission errors.
+- Network failures.
+
+Do not hardcode API responses into production components.
+
+## 7. MOCK DATA
+
+During initial development, the backend may not be ready.
+
+Create a clean mock data layer with realistic family data.
+
+Include:
+
+- Multiple family trees.
+- At least three generations.
+- Grandparents.
+- Parents.
+- Children.
+- Siblings.
+- Spouses.
+- Family events.
+- Invitations.
+
+Create an abstraction so mock services can later be replaced by actual API services without rewriting UI components.
+
+Clearly separate mock mode from production API mode.
+
+## 8. CODE ARCHITECTURE
+
+Use a feature-based folder structure.
+
+Suggested structure:
+
+src/
+  components/
+    ui/
+    layout/
+    common/
+
+  features/
+    auth/
+    dashboard/
+    families/
+    family-tree/
+    persons/
+    timeline/
+    invitations/
+    settings/
+
+  hooks/
+  services/
+  lib/
+  types/
+  routes/
+  layouts/
+
+  App.tsx
+  main.tsx
+
+Create reusable components.
+
+Avoid giant components.
+
+Keep business logic separate from presentation.
+
+Use TypeScript interfaces for all major entities.
+
+## 9. RESPONSIVENESS
+
+The application must work properly on:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+The family tree should have a usable touch-friendly canvas on mobile.
+
+Use responsive navigation.
+
+Do not simply shrink the desktop design.
+
+## 10. FUNCTIONALITY RULES
+
+Very important:
+
+- Every visible button must perform a real action.
+- Navigation links must work.
+- Forms must validate input.
+- Modals must open and close correctly.
+- Search must filter results.
+- Filters must actually work.
+- Delete actions must ask for confirmation.
+- Family tree nodes must be clickable.
+- Loading indicators must appear during API requests.
+- Show meaningful toast notifications.
+- Avoid placeholder buttons.
+- Avoid fake success messages.
+- Avoid dead links.
+- Do not use static screenshots as substitutes for functional UI.
+
+## 11. ACCESSIBILITY AND CODE QUALITY
+
+Follow good frontend engineering practices.
+
+- Semantic HTML.
+- Keyboard-accessible controls.
+- Appropriate ARIA labels.
+- Proper focus states.
+- Consistent component naming.
+- Strict TypeScript where practical.
+- Avoid unnecessary any types.
+- Reusable hooks.
+- Error boundaries.
+- Clean formatting.
+- No console errors.
+
+## 12. DEVELOPMENT PROCESS
+
+Do not generate the entire application in one giant response.
+
+Work incrementally.
+
+PHASE 1:
+- Inspect the existing project.
+- Initialize React + TypeScript + Vite.
+- Install dependencies.
+- Configure Tailwind.
+- Configure shadcn/ui.
+- Establish the theme.
+- Build the application shell.
+- Create sidebar and navbar.
+- Build the dashboard.
+- Build the My Families page.
+
+PHASE 2:
+- Authentication.
+- Family creation.
+- Member management.
+- Profile pages.
+
+PHASE 3:
+- React Flow integration.
+- Family relationship visualization.
+- Automatic layout.
+- Tree interactions.
+
+PHASE 4:
+- Timeline.
+- Invitations.
+- Roles and permissions.
+- Settings.
+
+PHASE 5:
+- Connect actual FastAPI endpoints.
+- Replace mock data.
+- Test all functionality.
+- Optimize responsiveness.
+- Fix bugs.
+
+## 13. HOW YOU SHOULD WORK
+
+Before writing code:
+
+1. Inspect the existing files.
+2. Explain the planned implementation.
+3. Identify dependencies.
+4. Check compatibility.
+
+For every implementation phase:
+
+1. Explain what you are building.
+2. Create the actual files.
+3. Provide complete working code.
+4. Explain the important components.
+5. Tell me how to run the application.
+6. Test the functionality.
+7. Fix any errors before proceeding.
+
+Do not overwrite existing backend code.
+
+Do not assume that API endpoints exist without checking.
+
+If backend contracts are missing, clearly document what the frontend expects.
+
+I have backend development experience but limited frontend experience. Therefore, explain important React concepts as we build, particularly components, props, hooks, state, routing, and API integration.
+
+Prioritize a working, polished application over generating a large quantity of code.
+
+## FINAL OBJECTIVE
+
+Deliver a complete, attractive, responsive, maintainable FamilyRoots frontend that can integrate with a Python FastAPI backend and PostgreSQL database.
+
+Start with Phase 1 only. Inspect the project and build the application shell and dashboard first.
+
+Do not jump to Phase 2 until Phase 1 is working properly.
