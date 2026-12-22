@@ -182,3 +182,39 @@ export function useCreateFamilyEvent(familyId: string) {
     },
   });
 }
+
+export function useUpdateFamilyEvent(familyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      payload,
+    }: {
+      eventId: string;
+      payload: Partial<CreateEventPayload>;
+    }) => personsService.updateEvent(eventId, payload),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: personKeys.events(familyId) });
+      queryClient.invalidateQueries({ queryKey: familyKeys.dashboard });
+      toast.success(`Event "${updated.title}" updated`);
+    },
+    onError: (error: Error) => {
+      toast.error("Could not update event", { description: error.message });
+    },
+  });
+}
+
+export function useDeleteFamilyEvent(familyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (eventId: string) => personsService.deleteEvent(eventId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: personKeys.events(familyId) });
+      queryClient.invalidateQueries({ queryKey: familyKeys.dashboard });
+      toast.success("Event removed from timeline");
+    },
+    onError: (error: Error) => {
+      toast.error("Could not delete event", { description: error.message });
+    },
+  });
+}

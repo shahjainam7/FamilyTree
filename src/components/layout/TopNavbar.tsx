@@ -94,6 +94,32 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
         ],
       };
     }
+    const treeMatch = path.match(/^\/families\/([^/]+)\/tree$/);
+    if (treeMatch) {
+      const fam = families.find((f) => f.id === treeMatch[1]);
+      return {
+        title: "Family Tree",
+        breadcrumbs: [
+          { label: "Dashboard", to: "/" },
+          { label: "My Families", to: "/families" },
+          { label: fam?.name ?? "Workspace", to: `/families/${treeMatch[1]}` },
+          { label: "Tree" },
+        ],
+      };
+    }
+    const timelineMatch = path.match(/^\/families\/([^/]+)\/timeline$/);
+    if (timelineMatch) {
+      const fam = families.find((f) => f.id === timelineMatch[1]);
+      return {
+        title: "Timeline",
+        breadcrumbs: [
+          { label: "Dashboard", to: "/" },
+          { label: "My Families", to: "/families" },
+          { label: fam?.name ?? "Workspace", to: `/families/${timelineMatch[1]}` },
+          { label: "Timeline" },
+        ],
+      };
+    }
     const personMatch = path.match(/^\/families\/([^/]+)\/persons\/([^/]+)$/);
     if (personMatch) {
       const fam = families.find((f) => f.id === personMatch[1]);

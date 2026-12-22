@@ -207,22 +207,22 @@ export function FamilyWorkspacePage() {
 
               {/* Quick workspace links */}
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm">
-                  <Link to="/tree">
-                    <Network className="h-3.5 w-3.5 text-sage" />
-                    Tree View (Phase 3)
+                <Button asChild size="sm">
+                  <Link to={`/families/${family.id}/tree`}>
+                    <Network className="h-3.5 w-3.5" />
+                    Open Interactive Tree
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/timeline">
+                  <Link to={`/families/${family.id}/timeline`}>
                     <Clock3 className="h-3.5 w-3.5 text-sage" />
-                    Timeline (Phase 4)
+                    Timeline
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
                   <Link to="/invitations">
                     <MailPlus className="h-3.5 w-3.5 text-sage" />
-                    Invitations (Phase 4)
+                    Invitations
                   </Link>
                 </Button>
               </div>

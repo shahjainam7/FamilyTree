@@ -465,4 +465,53 @@ export const personsService = {
     logActivity(familyId, "recorded event", created.title, "event");
     return created;
   },
+
+  async updateEvent(
+    eventId: string,
+    payload: Partial<CreateEventPayload>
+  ): Promise<FamilyEvent> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.put<FamilyEvent>(
+        `/events/${eventId}`,
+        payload
+      );
+      return data;
+    }
+    await delay(220);
+    const events = loadMockEvents();
+    const idx = events.findIndex((ev) => ev.id === eventId);
+    if (idx === -1) throw new Error("Event not found.");
+
+    const existing = events[idx];
+    const updated: FamilyEvent = {
+      ...existing,
+      ...(payload.title !== undefined ? { title: payload.title.trim() } : {}),
+      ...(payload.type !== undefined ? { type: payload.type } : {}),
+      ...(payload.date !== undefined ? { date: payload.date } : {}),
+      ...(payload.description !== undefined
+        ? { description: payload.description.trim() || undefined }
+        : {}),
+      ...(payload.relatedPersonIds !== undefined
+        ? { relatedPersonIds: payload.relatedPersonIds }
+        : {}),
+    };
+    const next = [...events];
+    next[idx] = updated;
+    saveMockEvents(next);
+    logActivity(updated.familyId, "updated event", updated.title, "event");
+    return updated;
+  },
+
+  async deleteEvent(eventId: string): Promise<void> {
+    if (!USE_MOCK_API) {
+      await apiClient.delete(`/events/${eventId}`);
+      return;
+    }
+    await delay(200);
+    const events = loadMockEvents();
+    const target = events.find((ev) => ev.id === eventId);
+    if (!target) throw new Error("Event not found.");
+    saveMockEvents(events.filter((ev) => ev.id !== eventId));
+    logActivity(target.familyId, "removed event", target.title, "event");
+  },
 };
