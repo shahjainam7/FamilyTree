@@ -85,6 +85,8 @@ export const INITIAL_PERSONS: Person[] = [
     deathDate: "2001-11-08",
     birthplace: "Montpelier, VT",
     occupation: "Cabinetmaker",
+    biography:
+      "Master cabinetmaker known across northern Vermont for hand-cut maple dining tables and cedar chests. Several pieces crafted in his workshop still live in family homes today.",
     generation: 1,
   },
   {
@@ -96,6 +98,8 @@ export const INITIAL_PERSONS: Person[] = [
     deathDate: "2008-05-19",
     birthplace: "Rutland, VT",
     occupation: "Schoolteacher",
+    biography:
+      "Devoted elementary schoolteacher for thirty-two years who kept meticulous family journals, handwritten recipe cards, and annotated photographs dating back to 1945.",
     generation: 1,
   },
   // Whitaker — Generation 2 (Grandparents)
@@ -107,6 +111,8 @@ export const INITIAL_PERSONS: Person[] = [
     birthDate: birthDateInDays(4, 1951),
     birthplace: "Burlington, VT",
     occupation: "Civil Engineer",
+    biography:
+      "Designed pedestrian bridges and town waterworks throughout New England. Enjoys restoring wooden rowboats and hosting summer gatherings by Lake Champlain.",
     generation: 2,
   },
   {
@@ -294,19 +300,40 @@ export const INITIAL_PERSONS: Person[] = [
 ];
 
 export const INITIAL_RELATIONSHIPS: Relationship[] = [
+  // Generation 1 -> Generation 2
   { id: "r-1", familyId: "fam-whitaker", sourcePersonId: "p-w1", targetPersonId: "p-w2", type: "spouse" },
   { id: "r-2", familyId: "fam-whitaker", sourcePersonId: "p-w1", targetPersonId: "p-w3", type: "parent_child" },
   { id: "r-3", familyId: "fam-whitaker", sourcePersonId: "p-w2", targetPersonId: "p-w3", type: "parent_child" },
   { id: "r-4", familyId: "fam-whitaker", sourcePersonId: "p-w1", targetPersonId: "p-w5", type: "parent_child" },
   { id: "r-5", familyId: "fam-whitaker", sourcePersonId: "p-w2", targetPersonId: "p-w5", type: "parent_child" },
+  { id: "r-14", familyId: "fam-whitaker", sourcePersonId: "p-w1", targetPersonId: "p-w14", type: "parent_child" },
+  { id: "r-15", familyId: "fam-whitaker", sourcePersonId: "p-w2", targetPersonId: "p-w14", type: "parent_child" },
+  // Generation 2 -> Generation 3
   { id: "r-6", familyId: "fam-whitaker", sourcePersonId: "p-w3", targetPersonId: "p-w4", type: "spouse" },
   { id: "r-7", familyId: "fam-whitaker", sourcePersonId: "p-w3", targetPersonId: "p-w6", type: "parent_child" },
   { id: "r-8", familyId: "fam-whitaker", sourcePersonId: "p-w4", targetPersonId: "p-w6", type: "parent_child" },
+  { id: "r-16", familyId: "fam-whitaker", sourcePersonId: "p-w3", targetPersonId: "p-w8", type: "parent_child" },
+  { id: "r-17", familyId: "fam-whitaker", sourcePersonId: "p-w4", targetPersonId: "p-w8", type: "parent_child" },
+  // Generation 3 -> Generation 4
   { id: "r-9", familyId: "fam-whitaker", sourcePersonId: "p-w6", targetPersonId: "p-w7", type: "spouse" },
   { id: "r-10", familyId: "fam-whitaker", sourcePersonId: "p-w6", targetPersonId: "p-w10", type: "parent_child" },
   { id: "r-11", familyId: "fam-whitaker", sourcePersonId: "p-w7", targetPersonId: "p-w10", type: "parent_child" },
   { id: "r-12", familyId: "fam-whitaker", sourcePersonId: "p-w6", targetPersonId: "p-w11", type: "parent_child" },
   { id: "r-13", familyId: "fam-whitaker", sourcePersonId: "p-w7", targetPersonId: "p-w11", type: "parent_child" },
+  { id: "r-18", familyId: "fam-whitaker", sourcePersonId: "p-w8", targetPersonId: "p-w9", type: "spouse" },
+  { id: "r-19", familyId: "fam-whitaker", sourcePersonId: "p-w8", targetPersonId: "p-w12", type: "parent_child" },
+  { id: "r-20", familyId: "fam-whitaker", sourcePersonId: "p-w9", targetPersonId: "p-w12", type: "parent_child" },
+  { id: "r-21", familyId: "fam-whitaker", sourcePersonId: "p-w8", targetPersonId: "p-w13", type: "parent_child" },
+  { id: "r-22", familyId: "fam-whitaker", sourcePersonId: "p-w9", targetPersonId: "p-w13", type: "parent_child" },
+  // Mehta & Rao Lineage
+  { id: "r-m1", familyId: "fam-mehta", sourcePersonId: "p-m1", targetPersonId: "p-m2", type: "spouse" },
+  { id: "r-m2", familyId: "fam-mehta", sourcePersonId: "p-m1", targetPersonId: "p-m3", type: "parent_child" },
+  { id: "r-m3", familyId: "fam-mehta", sourcePersonId: "p-m2", targetPersonId: "p-m3", type: "parent_child" },
+  { id: "r-m4", familyId: "fam-mehta", sourcePersonId: "p-m3", targetPersonId: "p-m4", type: "spouse" },
+  { id: "r-m5", familyId: "fam-mehta", sourcePersonId: "p-m3", targetPersonId: "p-m5", type: "parent_child" },
+  { id: "r-m6", familyId: "fam-mehta", sourcePersonId: "p-m4", targetPersonId: "p-m5", type: "parent_child" },
+  // Bennett Coastal Branch
+  { id: "r-b1", familyId: "fam-bennett", sourcePersonId: "p-b1", targetPersonId: "p-b2", type: "spouse" },
 ];
 
 export const INITIAL_EVENTS: FamilyEvent[] = [

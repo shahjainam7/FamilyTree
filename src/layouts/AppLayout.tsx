@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -8,6 +8,7 @@ import { AppShellProvider } from "./AppShellContext";
 const SIDEBAR_STORAGE_KEY = "familyroots_sidebar_collapsed";
 
 export function AppLayout() {
+  const location = useLocation();
   const [collapsed, setCollapsed] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
@@ -16,6 +17,11 @@ export function AppLayout() {
     }
   });
   const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }, [location.pathname]);
 
   const handleToggleCollapse = () => {
     setCollapsed((prev) => {
@@ -43,8 +49,8 @@ export function AppLayout() {
           <TopNavbar onOpenMobileMenu={() => setMobileOpen(true)} />
 
           <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <ErrorBoundary>
-              <Outlet />
+            <ErrorBoundary key={location.pathname}>
+              <Outlet key={location.pathname} />
             </ErrorBoundary>
           </main>
         </div>
