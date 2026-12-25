@@ -5,12 +5,13 @@ import type {
   UpdateFamilyPayload,
 } from "@/types";
 import { apiClient, USE_MOCK_API } from "./api-client";
-import {
-  CURRENT_USER,
-  INITIAL_ACTIVITY,
-  INITIAL_FAMILIES,
-} from "./mock-data";
+import { CURRENT_USER, INITIAL_ACTIVITY, INITIAL_FAMILIES } from "./mock-data";
+import { restoreSession } from "./auth.service";
 import { getInitials } from "@/lib/formatters";
+
+function getActorName(): string {
+  return restoreSession()?.user.fullName ?? CURRENT_USER.fullName;
+}
 
 // In-memory mock store persisted to localStorage so edits survive refreshes during dev.
 const STORAGE_KEY_FAMILIES = "familyroots_mock_families_v1";
@@ -121,8 +122,8 @@ export const familiesService = {
     appendMockActivity({
       familyId: created.id,
       familyName: created.name,
-      actorName: CURRENT_USER.fullName,
-      actorInitials: getInitials(CURRENT_USER.fullName),
+      actorName: getActorName(),
+      actorInitials: getInitials(getActorName()),
       action: "created family tree",
       target: created.name,
       category: "tree",
@@ -168,8 +169,8 @@ export const familiesService = {
     appendMockActivity({
       familyId: updated.id,
       familyName: updated.name,
-      actorName: CURRENT_USER.fullName,
-      actorInitials: getInitials(CURRENT_USER.fullName),
+      actorName: getActorName(),
+      actorInitials: getInitials(getActorName()),
       action: "updated workspace details for",
       target: updated.name,
       category: "tree",
@@ -195,8 +196,8 @@ export const familiesService = {
     appendMockActivity({
       familyId: target.id,
       familyName: target.name,
-      actorName: CURRENT_USER.fullName,
-      actorInitials: getInitials(CURRENT_USER.fullName),
+      actorName: getActorName(),
+      actorInitials: getInitials(getActorName()),
       action: "deleted family tree",
       target: target.name,
       category: "tree",

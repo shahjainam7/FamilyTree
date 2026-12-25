@@ -7,3 +7,9 @@ dist-ssr
 !.env.example
 .DS_Store
 *.log
+backend/.venv
+backend/.env
+backend/*.db
+backend/uploads
+__pycache__
+*.pyc

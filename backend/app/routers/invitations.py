@@ -1,0 +1,125 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.helpers import log_activity, new_id, require_family_access
+from app.models import FamilyMembershipModel, InvitationModel, UserModel
+from app.schemas import CreateInvitationIn, InvitationOut
+from app.security import get_current_user
+
+router = APIRouter(tags=["Invitations"])
+
+
+def _serialize_invitation(inv: InvitationModel) -> InvitationOut:
+    return InvitationOut(
+        id=inv.id,
+        family_id=inv.family_id,
+        family_name=inv.family.name if inv.family else "Family Tree",
+        email=inv.email,
+        role=inv.role,  # type: ignore[arg-type]
+        status=inv.status,  # type: ignore[arg-type]
+        invited_by=inv.invited_by,
+        sent_at=inv.sent_at.isoformat(),
+    )
+
+
+@router.get("/invitations", response_model=list[InvitationOut])
+def list_invitations(
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    family_ids = [
+        m.family_id
+        for m in db.query(FamilyMembershipModel)
+        .filter(FamilyMembershipModel.user_id == current_user.id)
+        .all()
+    ]
+    if not family_ids:
+        return []
+
+    invites = (
+        db.query(InvitationModel)
+        .filter(InvitationModel.family_id.in_(family_ids))
+        .order_by(InvitationModel.sent_at.desc())
+        .all()
+    )
+    return [_serialize_invitation(inv) for inv in invites]
+
+
+@router.post(
+    "/families/{family_id}/invitations",
+    response_model=InvitationOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def send_invitation(
+    family_id: str,
+    payload: CreateInvitationIn,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    family, _ = require_family_access(db, family_id, current_user, {"owner", "admin"})
+    email = payload.email.strip().lower()
+
+    duplicate = (
+        db.query(InvitationModel)
+        .filter(
+            InvitationModel.family_id == family_id,
+            InvitationModel.email == email,
+            InvitationModel.status == "pending",
+        )
+        .first()
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A pending invitation already exists for this email in this family tree.",
+        )
+
+    inv = InvitationModel(
+        id=new_id("inv"),
+        family_id=family_id,
+        email=email,
+        role=payload.role,
+        status="pending",
+        invited_by=current_user.full_name,
+        sent_at=datetime.now(timezone.utc),
+    )
+    db.add(inv)
+    log_activity(db, family, current_user, f"sent {payload.role} invitation to", email, "invitation")
+    db.commit()
+    db.refresh(inv)
+    return _serialize_invitation(inv)
+
+
+@router.post("/invitations/{invitation_id}/resend", response_model=InvitationOut)
+def resend_invitation(
+    invitation_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    inv = db.get(InvitationModel, invitation_id)
+    if not inv:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found.")
+    require_family_access(db, inv.family_id, current_user, {"owner", "admin"})
+    inv.sent_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(inv)
+    return _serialize_invitation(inv)
+
+
+@router.delete("/invitations/{invitation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_invitation(
+    invitation_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    inv = db.get(InvitationModel, invitation_id)
+    if not inv:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found.")
+    family, _ = require_family_access(db, inv.family_id, current_user, {"owner", "admin"})
+    log_activity(db, family, current_user, "cancelled invitation for", inv.email, "invitation")
+    db.delete(inv)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

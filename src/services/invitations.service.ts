@@ -1,0 +1,183 @@
+import type {
+  ActivityItem,
+  FamilyRole,
+  Invitation,
+} from "@/types";
+import { apiClient, USE_MOCK_API } from "./api-client";
+import { loadMockActivity, loadMockFamilies } from "./families.service";
+import { INITIAL_INVITATIONS } from "./mock-data";
+import { restoreSession } from "./auth.service";
+import { getInitials } from "@/lib/formatters";
+
+const STORAGE_KEY_INVITATIONS = "familyroots_mock_invitations_v1";
+const STORAGE_KEY_ACTIVITY = "familyroots_mock_activity_v1";
+
+function delay(ms = 220): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getActorName(): string {
+  return restoreSession()?.user.fullName ?? "Elena Whitaker";
+}
+
+function logInvitationActivity(
+  familyId: string,
+  familyName: string,
+  action: string,
+  target: string
+) {
+  const actorName = getActorName();
+  const next: ActivityItem = {
+    id: `act-${Date.now()}`,
+    familyId,
+    familyName,
+    actorName,
+    actorInitials: getInitials(actorName),
+    action,
+    target,
+    timestamp: new Date().toISOString(),
+    category: "invitation",
+  };
+  const existing = loadMockActivity();
+  localStorage.setItem(
+    STORAGE_KEY_ACTIVITY,
+    JSON.stringify([next, ...existing].slice(0, 20))
+  );
+}
+
+export function loadMockInvitations(): Invitation[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_INVITATIONS);
+    if (!raw) return [...INITIAL_INVITATIONS];
+    const parsed = JSON.parse(raw) as Invitation[];
+    return Array.isArray(parsed) ? parsed : [...INITIAL_INVITATIONS];
+  } catch {
+    return [...INITIAL_INVITATIONS];
+  }
+}
+
+function saveMockInvitations(items: Invitation[]): void {
+  localStorage.setItem(STORAGE_KEY_INVITATIONS, JSON.stringify(items));
+}
+
+export interface CreateInvitationPayload {
+  familyId: string;
+  email: string;
+  role: Exclude<FamilyRole, "owner">;
+}
+
+/**
+ * Invitations service layer.
+ * Expected FastAPI endpoints:
+ *   GET    /invitations
+ *   POST   /families/{familyId}/invitations
+ *   POST   /invitations/{id}/resend
+ *   DELETE /invitations/{id}
+ */
+export const invitationsService = {
+  async list(): Promise<Invitation[]> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.get<Invitation[]>("/invitations");
+      return data;
+    }
+    await delay(200);
+    return loadMockInvitations().sort(
+      (a, b) => new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime()
+    );
+  },
+
+  async send(payload: CreateInvitationPayload): Promise<Invitation> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.post<Invitation>(
+        `/families/${payload.familyId}/invitations`,
+        { email: payload.email.trim().toLowerCase(), role: payload.role }
+      );
+      return data;
+    }
+
+    await delay(260);
+    const email = payload.email.trim().toLowerCase();
+    const families = loadMockFamilies();
+    const family = families.find((f) => f.id === payload.familyId);
+    if (!family) {
+      throw new Error("Selected family tree was not found.");
+    }
+
+    const existing = loadMockInvitations();
+    const duplicate = existing.some(
+      (inv) =>
+        inv.familyId === payload.familyId &&
+        inv.email.toLowerCase() === email &&
+        inv.status === "pending"
+    );
+    if (duplicate) {
+      throw new Error("A pending invitation already exists for this email in the selected tree.");
+    }
+
+    const created: Invitation = {
+      id: `inv-${Date.now()}`,
+      familyId: family.id,
+      familyName: family.name,
+      email,
+      role: payload.role,
+      status: "pending",
+      invitedBy: getActorName(),
+      sentAt: new Date().toISOString(),
+    };
+
+    saveMockInvitations([created, ...existing]);
+    logInvitationActivity(
+      family.id,
+      family.name,
+      `sent ${payload.role} invitation to`,
+      email
+    );
+    return created;
+  },
+
+  async resend(invitationId: string): Promise<Invitation> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.post<Invitation>(
+        `/invitations/${invitationId}/resend`
+      );
+      return data;
+    }
+
+    await delay(220);
+    const items = loadMockInvitations();
+    const idx = items.findIndex((i) => i.id === invitationId);
+    if (idx === -1) {
+      throw new Error("Invitation not found.");
+    }
+
+    const updated: Invitation = {
+      ...items[idx],
+      sentAt: new Date().toISOString(),
+    };
+    const next = [...items];
+    next[idx] = updated;
+    saveMockInvitations(next);
+    return updated;
+  },
+
+  async cancel(invitationId: string): Promise<void> {
+    if (!USE_MOCK_API) {
+      await apiClient.delete(`/invitations/${invitationId}`);
+      return;
+    }
+
+    await delay(200);
+    const items = loadMockInvitations();
+    const target = items.find((i) => i.id === invitationId);
+    if (!target) {
+      throw new Error("Invitation not found.");
+    }
+    saveMockInvitations(items.filter((i) => i.id !== invitationId));
+    logInvitationActivity(
+      target.familyId,
+      target.familyName,
+      "cancelled invitation for",
+      target.email
+    );
+  },
+};
