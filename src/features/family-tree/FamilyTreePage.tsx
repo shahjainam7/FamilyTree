@@ -45,7 +45,7 @@ import { useFamilies } from "@/hooks/useFamilies";
 import { useFamilyPersons, useFamilyRelationships } from "@/hooks/usePersons";
 import { useAppShell } from "@/layouts/AppShellContext";
 import { formatLifespan, getInitials } from "@/lib/formatters";
-import type { Person } from "@/types";
+import type { FamilyTree, Person, Relationship } from "@/types";
 import { PersonFormDialog } from "@/features/persons/components/PersonFormDialog";
 import { PersonNode } from "./components/PersonNode";
 import { UnionNode } from "./components/UnionNode";
@@ -55,6 +55,10 @@ import {
 } from "./components/QuickAddRelativeDialog";
 import { computeFamilyTreeLayout } from "./layout-engine";
 import type { FamilyFlowNode } from "./tree-types";
+
+const EMPTY_FAMILIES: FamilyTree[] = [];
+const EMPTY_PERSONS: Person[] = [];
+const EMPTY_RELATIONSHIPS: Relationship[] = [];
 
 const nodeTypes: NodeTypes = {
   person: PersonNode,
@@ -67,7 +71,7 @@ function FamilyTreeCanvas() {
   const { openCreateFamily } = useAppShell();
   const { fitView, zoomIn, zoomOut, setCenter } = useReactFlow();
 
-  const { data: families = [], isLoading: familiesLoading } = useFamilies();
+  const { data: families = EMPTY_FAMILIES, isLoading: familiesLoading } = useFamilies();
 
   const activeFamilyId = React.useMemo(() => {
     if (routeFamilyId && families.some((f) => f.id === routeFamilyId)) {
@@ -88,11 +92,11 @@ function FamilyTreeCanvas() {
     activeFamily.role === "editor";
 
   const {
-    data: persons = [],
+    data: persons = EMPTY_PERSONS,
     isLoading: personsLoading,
   } = useFamilyPersons(activeFamilyId || undefined);
   const {
-    data: relationships = [],
+    data: relationships = EMPTY_RELATIONSHIPS,
     isLoading: relationshipsLoading,
   } = useFamilyRelationships(activeFamilyId || undefined);
 
@@ -136,8 +140,8 @@ function FamilyTreeCanvas() {
   const runLayout = React.useCallback(
     async (shouldFit = false) => {
       if (persons.length === 0) {
-        setNodes([]);
-        setEdges([]);
+        setNodes((prev) => (prev.length === 0 ? prev : []));
+        setEdges((prev) => (prev.length === 0 ? prev : []));
         return;
       }
 
@@ -597,6 +601,8 @@ function FamilyTreeCanvas() {
             familyId={activeFamilyId}
             anchorPerson={quickAddState?.anchor ?? null}
             relationKind={quickAddState?.kind ?? "child"}
+            members={persons}
+            relationships={relationships}
             open={Boolean(quickAddState)}
             onOpenChange={(open) => {
               if (!open) setQuickAddState(null);

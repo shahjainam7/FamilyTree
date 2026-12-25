@@ -94,6 +94,7 @@ export interface Person {
   photoUrl?: string;
   photos?: PersonPhoto[];
   generation: number;
+  birthOrder?: number;
 }
 
 export interface CreatePersonPayload {
@@ -106,6 +107,7 @@ export interface CreatePersonPayload {
   biography?: string;
   photoUrl?: string;
   generation: number;
+  birthOrder?: number;
 }
 
 export type UpdatePersonPayload = Partial<CreatePersonPayload>;

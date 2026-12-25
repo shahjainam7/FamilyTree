@@ -191,7 +191,7 @@ export function Sidebar({
       {/* Desktop persistent sidebar */}
       <aside
         className={cn(
-          "hidden shrink-0 transition-[width] duration-200 ease-in-out lg:sticky lg:top-0 lg:block lg:h-screen",
+          "relative z-20 hidden shrink-0 transition-[width] duration-200 ease-in-out lg:sticky lg:top-0 lg:block lg:h-screen",
           collapsed ? "w-[74px]" : "w-64"
         )}
       >

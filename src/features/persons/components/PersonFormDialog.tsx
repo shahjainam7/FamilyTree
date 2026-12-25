@@ -35,6 +35,17 @@ const personSchema = z
       .int("Generation must be a whole number.")
       .min(1, "Generation must be at least 1.")
       .max(20, "Generation cannot exceed 20."),
+    birthOrder: z
+      .string()
+      .optional()
+      .refine(
+        (v) => {
+          if (!v || !v.trim()) return true;
+          const n = Number(v);
+          return Number.isInteger(n) && n >= 1 && n <= 50;
+        },
+        { message: "Order must be a whole number from 1 to 50." }
+      ),
     birthDate: z.string().optional(),
     deathDate: z.string().optional(),
     birthplace: z.string().trim().max(120, "Birthplace is too long.").optional(),
@@ -96,6 +107,7 @@ export function PersonFormDialog({
       fullName: "",
       gender: "unspecified",
       generation: defaultGeneration,
+      birthOrder: "",
       birthDate: "",
       deathDate: "",
       birthplace: "",
@@ -110,6 +122,7 @@ export function PersonFormDialog({
         fullName: person?.fullName ?? "",
         gender: person?.gender ?? "unspecified",
         generation: person?.generation ?? defaultGeneration,
+        birthOrder: person?.birthOrder != null ? String(person.birthOrder) : "",
         birthDate: person?.birthDate ?? "",
         deathDate: person?.deathDate ?? "",
         birthplace: person?.birthplace ?? "",
@@ -153,8 +166,13 @@ export function PersonFormDialog({
 
   const onSubmit = (values: PersonFormValues) => {
     if (photoError) return;
+    const parsedOrder =
+      values.birthOrder && values.birthOrder.trim()
+        ? Number(values.birthOrder)
+        : undefined;
     const payload = {
       ...values,
+      birthOrder: parsedOrder,
       birthDate: values.birthDate || undefined,
       deathDate: values.deathDate || undefined,
       photoUrl: photoPreview ?? "",
@@ -295,6 +313,27 @@ export function PersonFormDialog({
               {errors.generation && (
                 <p className="text-xs font-medium text-destructive">
                   {errors.generation.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="person-birth-order">
+                Birth / Display Order{" "}
+                <span className="font-normal text-muted-foreground">(Optional)</span>
+              </Label>
+              <Input
+                id="person-birth-order"
+                type="number"
+                min={1}
+                max={50}
+                placeholder="1 = eldest, 2 = second..."
+                aria-invalid={Boolean(errors.birthOrder)}
+                {...register("birthOrder")}
+              />
+              {errors.birthOrder && (
+                <p className="text-xs font-medium text-destructive">
+                  {errors.birthOrder.message}
                 </p>
               )}
             </div>

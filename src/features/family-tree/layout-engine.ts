@@ -1,5 +1,6 @@
 import ELK, { type ElkNode, type ElkExtendedEdge } from "elkjs/lib/elk.bundled.js";
 import { MarkerType, type Edge } from "@xyflow/react";
+import { comparePersonsByAge } from "@/lib/formatters";
 import type { Person, Relationship } from "@/types";
 import {
   PERSON_NODE_HEIGHT,
@@ -223,9 +224,12 @@ export async function computeFamilyTreeLayout(
 
   for (const [rowIdx, rowMembers] of rowGroups.entries()) {
     const y = rowIdx * GENERATION_ROW_HEIGHT;
-    const sorted = [...rowMembers].sort(
-      (a, b) => (rawPos.get(a.id)?.x ?? 0) - (rawPos.get(b.id)?.x ?? 0)
-    );
+    // Order members left-to-right from oldest to youngest (undated last)
+    const sorted = [...rowMembers].sort((a, b) => {
+      const ageDiff = comparePersonsByAge(a, b);
+      if (ageDiff !== 0) return ageDiff;
+      return (rawPos.get(a.id)?.x ?? 0) - (rawPos.get(b.id)?.x ?? 0);
+    });
     const inRowSet = new Set(sorted.map((p) => p.id));
     const placed = new Set<string>();
 
@@ -250,10 +254,12 @@ export async function computeFamilyTreeLayout(
           queue.push(partnerId);
         }
       }
+      // Keep older partner on the left inside each couple cluster
+      cluster.sort(comparePersonsByAge);
       clusters.push(cluster);
     }
 
-    // Place each cluster using ELK's anchor X, then resolve horizontal collisions cleanly
+    // Place clusters left-to-right ordered by oldest member (fallback to ELK X when undated)
     let cursorX = 0;
     const clusterRects = clusters.map((cluster) => {
       const avgElkX =
@@ -262,9 +268,24 @@ export async function computeFamilyTreeLayout(
       const width =
         cluster.length * PERSON_NODE_WIDTH +
         Math.max(0, cluster.length - 1) * SPOUSE_GAP;
-      return { cluster, desiredStart: avgElkX, width };
+      const anchorPerson = cluster[0];
+      return { cluster, anchorPerson, desiredStart: avgElkX, width };
     });
-    clusterRects.sort((a, b) => a.desiredStart - b.desiredStart);
+    clusterRects.sort((a, b) => {
+      const aHasKey =
+        typeof a.anchorPerson?.birthOrder === "number" ||
+        Boolean(a.anchorPerson?.birthDate?.trim());
+      const bHasKey =
+        typeof b.anchorPerson?.birthOrder === "number" ||
+        Boolean(b.anchorPerson?.birthDate?.trim());
+      if (aHasKey && bHasKey) {
+        const cmp = comparePersonsByAge(a.anchorPerson, b.anchorPerson);
+        if (cmp !== 0) return cmp;
+      } else if (aHasKey !== bHasKey) {
+        return aHasKey ? -1 : 1;
+      }
+      return a.desiredStart - b.desiredStart;
+    });
 
     for (let i = 0; i < clusterRects.length; i++) {
       const rect = clusterRects[i];

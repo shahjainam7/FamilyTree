@@ -56,6 +56,7 @@ import {
 } from "@/hooks/usePersons";
 import {
   calculateAge,
+  comparePersonsByAge,
   formatCalendarDate,
   formatLifespan,
   getInitials,
@@ -213,11 +214,14 @@ export function PersonProfilePage() {
       }
     }
 
+    const byAge = (a: RelativeEntry, b: RelativeEntry) =>
+      comparePersonsByAge(a.person, b.person);
+
     return {
-      parents,
-      spouses,
-      children,
-      siblings: Array.from(siblingMap.values()),
+      parents: parents.sort(byAge),
+      spouses: spouses.sort(byAge),
+      children: children.sort(byAge),
+      siblings: Array.from(siblingMap.values()).sort(byAge),
     };
   }, [members, relationships, personId]);
 

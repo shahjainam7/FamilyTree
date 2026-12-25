@@ -32,6 +32,16 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<{ detail?: string; message?: string }>) => {
+    if (error.response?.status === 401 && !USE_MOCK_API) {
+      localStorage.removeItem("familyroots_access_token");
+      localStorage.removeItem("familyroots_auth_user");
+      sessionStorage.removeItem("familyroots_access_token");
+      sessionStorage.removeItem("familyroots_auth_user");
+      if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
+        window.location.href = "/login";
+      }
+    }
+
     const message =
       error.response?.data?.detail ||
       error.response?.data?.message ||

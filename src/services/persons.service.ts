@@ -18,7 +18,7 @@ import {
   INITIAL_RELATIONSHIPS,
 } from "./mock-data";
 import { restoreSession } from "./auth.service";
-import { getInitials } from "@/lib/formatters";
+import { comparePersonsByAge, getInitials } from "@/lib/formatters";
 
 const STORAGE_KEY_PERSONS = "familyroots_mock_persons_v1";
 const STORAGE_KEY_RELATIONSHIPS = "familyroots_mock_relationships_v1";
@@ -166,7 +166,7 @@ export const personsService = {
       .sort((a, b) =>
         a.generation !== b.generation
           ? a.generation - b.generation
-          : a.fullName.localeCompare(b.fullName)
+          : comparePersonsByAge(a, b)
       );
   },
 
@@ -219,6 +219,7 @@ export const personsService = {
           ]
         : [],
       generation: payload.generation,
+      birthOrder: payload.birthOrder,
     };
 
     const persons = loadMockPersons();
@@ -274,6 +275,9 @@ export const personsService = {
         : {}),
       ...(payload.generation !== undefined
         ? { generation: payload.generation }
+        : {}),
+      ...(payload.birthOrder !== undefined
+        ? { birthOrder: payload.birthOrder }
         : {}),
     };
 

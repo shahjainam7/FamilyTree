@@ -108,3 +108,38 @@ export function calculateAge(birthDate?: string, deathDate?: string): number | n
   }
   return age >= 0 ? age : null;
 }
+
+/**
+ * Sorts people within a generation from oldest to youngest:
+ * 1. Explicit numeric birthOrder (1, 2, 3...) when provided
+ * 2. Birth date (earliest / oldest first)
+ * 3. Alphabetical by full name as a stable tie-breaker
+ */
+export function comparePersonsByAge(
+  a: { birthDate?: string; birthOrder?: number; fullName: string },
+  b: { birthDate?: string; birthOrder?: number; fullName: string }
+): number {
+  const aOrder = typeof a.birthOrder === "number" ? a.birthOrder : null;
+  const bOrder = typeof b.birthOrder === "number" ? b.birthOrder : null;
+
+  if (aOrder !== null && bOrder !== null && aOrder !== bOrder) {
+    return aOrder - bOrder;
+  }
+  if (aOrder !== null && bOrder === null) {
+    return -1;
+  }
+  if (aOrder === null && bOrder !== null) {
+    return 1;
+  }
+
+  const aDate = a.birthDate?.trim() || "";
+  const bDate = b.birthDate?.trim() || "";
+  if (aDate && bDate) {
+    if (aDate !== bDate) return aDate.localeCompare(bDate);
+  } else if (aDate && !bDate) {
+    return -1;
+  } else if (!aDate && bDate) {
+    return 1;
+  }
+  return a.fullName.localeCompare(b.fullName);
+}

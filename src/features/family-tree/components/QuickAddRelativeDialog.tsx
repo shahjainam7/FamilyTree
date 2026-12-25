@@ -17,10 +17,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { personsService } from "@/services/persons.service";
 import { personKeys } from "@/hooks/usePersons";
 import { familyKeys } from "@/hooks/useFamilies";
-import type { Person, RelationshipType } from "@/types";
+import type { Person, Relationship, RelationshipType } from "@/types";
 
 const quickSchema = z.object({
   fullName: z
@@ -30,6 +31,17 @@ const quickSchema = z.object({
     .max(100, "Name is too long."),
   gender: z.enum(["male", "female", "other", "unspecified"]),
   birthDate: z.string().optional(),
+  birthOrder: z
+    .string()
+    .optional()
+    .refine(
+      (v) => {
+        if (!v || !v.trim()) return true;
+        const n = Number(v);
+        return Number.isInteger(n) && n >= 1 && n <= 50;
+      },
+      { message: "Order must be a whole number from 1 to 50." }
+    ),
   occupation: z.string().trim().max(100).optional(),
   birthplace: z.string().trim().max(120).optional(),
 });
@@ -51,6 +63,8 @@ interface QuickAddRelativeDialogProps {
   familyId: string;
   anchorPerson: Person | null;
   relationKind: QuickRelationKind;
+  members?: Person[];
+  relationships?: Relationship[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (person: Person) => void;
@@ -60,12 +74,63 @@ export function QuickAddRelativeDialog({
   familyId,
   anchorPerson,
   relationKind,
+  members = [],
+  relationships = [],
   open,
   onOpenChange,
   onCreated,
 }: QuickAddRelativeDialogProps) {
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = React.useState(false);
+  const [coParentId, setCoParentId] = React.useState<string>("");
+  const [linkAsSpouse, setLinkAsSpouse] = React.useState<boolean>(true);
+
+  const memberMap = React.useMemo(
+    () => new Map(members.map((m) => [m.id, m])),
+    [members]
+  );
+
+  const anchorSpouses = React.useMemo(() => {
+    if (!anchorPerson) return [];
+    const seen = new Set<string>();
+    const list: Array<{ person: Person; type: "spouse" | "former_spouse" }> = [];
+    for (const rel of relationships) {
+      if (rel.type !== "spouse" && rel.type !== "former_spouse") continue;
+      if (rel.sourcePersonId !== anchorPerson.id && rel.targetPersonId !== anchorPerson.id) continue;
+      const otherId =
+        rel.sourcePersonId === anchorPerson.id
+          ? rel.targetPersonId
+          : rel.sourcePersonId;
+      const person = memberMap.get(otherId);
+      if (person && !seen.has(person.id)) {
+        seen.add(person.id);
+        list.push({ person, type: rel.type });
+      }
+    }
+    return list;
+  }, [anchorPerson, relationships, memberMap]);
+
+  const anchorParents = React.useMemo(() => {
+    if (!anchorPerson) return [];
+    const seen = new Set<string>();
+    const list: Person[] = [];
+    for (const rel of relationships) {
+      if (
+        rel.type !== "parent_child" &&
+        rel.type !== "adoptive_parent" &&
+        rel.type !== "step_parent"
+      ) {
+        continue;
+      }
+      if (rel.targetPersonId !== anchorPerson.id) continue;
+      const parent = memberMap.get(rel.sourcePersonId);
+      if (parent && !seen.has(parent.id)) {
+        seen.add(parent.id);
+        list.push(parent);
+      }
+    }
+    return list;
+  }, [anchorPerson, relationships, memberMap]);
 
   const {
     register,
@@ -78,6 +143,7 @@ export function QuickAddRelativeDialog({
       fullName: "",
       gender: "unspecified",
       birthDate: "",
+      birthOrder: "",
       occupation: "",
       birthplace: "",
     },
@@ -89,11 +155,16 @@ export function QuickAddRelativeDialog({
         fullName: "",
         gender: "unspecified",
         birthDate: "",
+        birthOrder: "",
         occupation: "",
         birthplace: "",
       });
+      const currentSpouse =
+        anchorSpouses.find((s) => s.type === "spouse") ?? anchorSpouses[0];
+      setCoParentId(currentSpouse?.person.id ?? "");
+      setLinkAsSpouse(true);
     }
-  }, [open, reset]);
+  }, [open, reset, anchorSpouses]);
 
   if (!anchorPerson) return null;
 
@@ -107,10 +178,15 @@ export function QuickAddRelativeDialog({
   const onSubmit = async (values: QuickValues) => {
     setSubmitting(true);
     try {
+      const parsedOrder =
+        values.birthOrder && values.birthOrder.trim()
+          ? Number(values.birthOrder)
+          : undefined;
       const created = await personsService.create(familyId, {
         fullName: values.fullName,
         gender: values.gender,
         birthDate: values.birthDate || undefined,
+        birthOrder: parsedOrder,
         occupation: values.occupation || undefined,
         birthplace: values.birthplace || undefined,
         generation: targetGeneration,
@@ -140,6 +216,28 @@ export function QuickAddRelativeDialog({
         type,
       });
 
+      // Automatically link child to the selected co-parent (spouse) so both parents connect cleanly
+      if (relationKind === "child" && coParentId) {
+        await personsService.addRelationship(familyId, {
+          sourcePersonId: coParentId,
+          targetPersonId: created.id,
+          type: "parent_child",
+        });
+      }
+
+      // If adding a second parent, optionally link them as spouses with the existing parent
+      if (
+        relationKind === "parent" &&
+        linkAsSpouse &&
+        anchorParents.length === 1
+      ) {
+        await personsService.addRelationship(familyId, {
+          sourcePersonId: anchorParents[0].id,
+          targetPersonId: created.id,
+          type: "spouse",
+        });
+      }
+
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: personKeys.byFamily(familyId) }),
         queryClient.invalidateQueries({
@@ -150,8 +248,15 @@ export function QuickAddRelativeDialog({
         queryClient.invalidateQueries({ queryKey: familyKeys.dashboard }),
       ]);
 
+      const coParentName =
+        relationKind === "child" && coParentId
+          ? memberMap.get(coParentId)?.fullName
+          : undefined;
+
       toast.success(
-        `Added ${created.fullName} as ${RELATION_COPY[relationKind].badge.toLowerCase()} of ${anchorPerson.fullName}`
+        coParentName
+          ? `Added ${created.fullName} as child of ${anchorPerson.fullName} & ${coParentName}`
+          : `Added ${created.fullName} as ${RELATION_COPY[relationKind].badge.toLowerCase()} of ${anchorPerson.fullName}`
       );
       onOpenChange(false);
       onCreated?.(created);
@@ -217,6 +322,29 @@ export function QuickAddRelativeDialog({
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <Label htmlFor="quick-order">
+              Birth / Display Order{" "}
+              <span className="font-normal text-muted-foreground">
+                (Optional — use if birth date is unknown)
+              </span>
+            </Label>
+            <Input
+              id="quick-order"
+              type="number"
+              min={1}
+              max={50}
+              placeholder="1 = eldest, 2 = second, 3 = third..."
+              aria-invalid={Boolean(errors.birthOrder)}
+              {...register("birthOrder")}
+            />
+            {errors.birthOrder && (
+              <p className="text-xs font-medium text-destructive">
+                {errors.birthOrder.message}
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="quick-occupation">Occupation</Label>
@@ -235,6 +363,35 @@ export function QuickAddRelativeDialog({
               />
             </div>
           </div>
+
+          {relationKind === "child" && anchorSpouses.length > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-border bg-ivory/70 p-3">
+              <Label htmlFor="quick-coparent">Also link as child of</Label>
+              <Select
+                id="quick-coparent"
+                value={coParentId}
+                onChange={(e) => setCoParentId(e.target.value)}
+              >
+                {anchorSpouses.map(({ person, type }) => (
+                  <option key={person.id} value={person.id}>
+                    {person.fullName}
+                    {type === "former_spouse" ? " (Former Spouse)" : " (Spouse)"}
+                  </option>
+                ))}
+                <option value="">None (link to {anchorPerson.fullName} only)</option>
+              </Select>
+            </div>
+          )}
+
+          {relationKind === "parent" && anchorParents.length === 1 && (
+            <div className="rounded-lg border border-border bg-ivory/70 p-3">
+              <Checkbox
+                label={`Also link as spouse/partner of ${anchorParents[0].fullName}`}
+                checked={linkAsSpouse}
+                onChange={(e) => setLinkAsSpouse(e.target.checked)}
+              />
+            </div>
+          )}
 
           <DialogFooter className="pt-2">
             <Button
