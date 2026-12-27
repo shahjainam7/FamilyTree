@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -72,6 +72,9 @@ class PersonModel(Base):
     gender: Mapped[str] = mapped_column(String(24), nullable=False, default="unspecified")
     birth_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
     death_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    birth_tithi: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    death_tithi: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    is_deceased: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     birthplace: Mapped[str | None] = mapped_column(String(160), nullable=True)
     occupation: Mapped[str | None] = mapped_column(String(160), nullable=True)
     biography: Mapped[str | None] = mapped_column(Text, nullable=True)

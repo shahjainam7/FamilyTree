@@ -204,6 +204,11 @@ export const personsService = {
       gender: payload.gender,
       birthDate: payload.birthDate || undefined,
       deathDate: payload.deathDate || undefined,
+      birthTithi: payload.birthTithi?.trim() || undefined,
+      deathTithi: payload.deathTithi?.trim() || undefined,
+      isDeceased: Boolean(
+        payload.isDeceased || payload.deathDate || payload.deathTithi
+      ),
       birthplace: payload.birthplace?.trim() || undefined,
       occupation: payload.occupation?.trim() || undefined,
       biography: payload.biography?.trim() || undefined,
@@ -259,7 +264,27 @@ export const personsService = {
         ? { birthDate: payload.birthDate || undefined }
         : {}),
       ...(payload.deathDate !== undefined
-        ? { deathDate: payload.deathDate || undefined }
+        ? {
+            deathDate: payload.deathDate || undefined,
+            ...(payload.deathDate ? { isDeceased: true } : {}),
+          }
+        : {}),
+      ...(payload.birthTithi !== undefined
+        ? { birthTithi: payload.birthTithi.trim() || undefined }
+        : {}),
+      ...(payload.deathTithi !== undefined
+        ? {
+            deathTithi: payload.deathTithi.trim() || undefined,
+            ...(payload.deathTithi.trim() ? { isDeceased: true } : {}),
+          }
+        : {}),
+      ...(payload.isDeceased !== undefined
+        ? {
+            isDeceased: payload.isDeceased,
+            ...(!payload.isDeceased
+              ? { deathDate: undefined, deathTithi: undefined }
+              : {}),
+          }
         : {}),
       ...(payload.birthplace !== undefined
         ? { birthplace: payload.birthplace.trim() || undefined }

@@ -83,6 +83,9 @@ def create_person(
         gender=payload.gender,
         birth_date=payload.birth_date or None,
         death_date=payload.death_date or None,
+        birth_tithi=payload.birth_tithi.strip() if payload.birth_tithi else None,
+        death_tithi=payload.death_tithi.strip() if payload.death_tithi else None,
+        is_deceased=bool(payload.is_deceased or payload.death_date or payload.death_tithi),
         birthplace=payload.birthplace.strip() if payload.birthplace else None,
         occupation=payload.occupation.strip() if payload.occupation else None,
         biography=payload.biography.strip() if payload.biography else None,
@@ -143,6 +146,19 @@ def update_person(
         person.birth_date = payload.birth_date or None
     if payload.death_date is not None:
         person.death_date = payload.death_date or None
+        if person.death_date:
+            person.is_deceased = True
+    if payload.birth_tithi is not None:
+        person.birth_tithi = payload.birth_tithi.strip() or None
+    if payload.death_tithi is not None:
+        person.death_tithi = payload.death_tithi.strip() or None
+        if person.death_tithi:
+            person.is_deceased = True
+    if payload.is_deceased is not None:
+        person.is_deceased = payload.is_deceased
+        if not payload.is_deceased:
+            person.death_date = None
+            person.death_tithi = None
     if payload.birthplace is not None:
         person.birthplace = payload.birthplace.strip() or None
     if payload.occupation is not None:

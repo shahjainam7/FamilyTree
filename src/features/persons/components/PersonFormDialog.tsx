@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useCreatePerson, useUpdatePerson } from "@/hooks/usePersons";
 import type { Person } from "@/types";
 import { getInitials } from "@/lib/formatters";
@@ -48,6 +49,9 @@ const personSchema = z
       ),
     birthDate: z.string().optional(),
     deathDate: z.string().optional(),
+    birthTithi: z.string().trim().max(160, "Tithi text is too long.").optional(),
+    deathTithi: z.string().trim().max(160, "Tithi text is too long.").optional(),
+    isDeceased: z.boolean().optional(),
     birthplace: z.string().trim().max(120, "Birthplace is too long.").optional(),
     occupation: z.string().trim().max(100, "Occupation is too long.").optional(),
     biography: z
@@ -100,6 +104,7 @@ export function PersonFormDialog({
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<PersonFormValues>({
     resolver: zodResolver(personSchema),
@@ -110,6 +115,9 @@ export function PersonFormDialog({
       birthOrder: "",
       birthDate: "",
       deathDate: "",
+      birthTithi: "",
+      deathTithi: "",
+      isDeceased: false,
       birthplace: "",
       occupation: "",
       biography: "",
@@ -125,6 +133,11 @@ export function PersonFormDialog({
         birthOrder: person?.birthOrder != null ? String(person.birthOrder) : "",
         birthDate: person?.birthDate ?? "",
         deathDate: person?.deathDate ?? "",
+        birthTithi: person?.birthTithi ?? "",
+        deathTithi: person?.deathTithi ?? "",
+        isDeceased: Boolean(
+          person?.isDeceased || person?.deathDate || person?.deathTithi
+        ),
         birthplace: person?.birthplace ?? "",
         occupation: person?.occupation ?? "",
         biography: person?.biography ?? "",
@@ -135,6 +148,7 @@ export function PersonFormDialog({
   }, [open, person, defaultGeneration, reset]);
 
   const currentName = watch("fullName");
+  const isDeceasedChecked = Boolean(watch("isDeceased"));
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -174,7 +188,12 @@ export function PersonFormDialog({
       ...values,
       birthOrder: parsedOrder,
       birthDate: values.birthDate || undefined,
-      deathDate: values.deathDate || undefined,
+      deathDate: values.isDeceased ? values.deathDate || undefined : undefined,
+      birthTithi: values.birthTithi || undefined,
+      deathTithi: values.isDeceased ? values.deathTithi || undefined : undefined,
+      isDeceased: Boolean(
+        values.isDeceased || values.deathDate || values.deathTithi
+      ),
       photoUrl: photoPreview ?? "",
     };
 
@@ -354,17 +373,63 @@ export function PersonFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="person-death">Death Date (if applicable)</Label>
+              <Label htmlFor="person-birth-tithi">
+                Birth Tithi{" "}
+                <span className="font-normal text-muted-foreground">(Hindu Calendar)</span>
+              </Label>
               <Input
-                id="person-death"
-                type="date"
-                aria-invalid={Boolean(errors.deathDate)}
-                {...register("deathDate")}
+                id="person-birth-tithi"
+                placeholder="e.g., Kartik Shukla Purnima"
+                {...register("birthTithi")}
               />
-              {errors.deathDate && (
-                <p className="text-xs font-medium text-destructive">
-                  {errors.deathDate.message}
-                </p>
+            </div>
+
+            <div className="space-y-2.5 rounded-lg border border-border bg-ivory/70 p-3.5 sm:col-span-2">
+              <Checkbox
+                label="No longer living (Deceased)"
+                checked={isDeceasedChecked}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setValue("isDeceased", checked);
+                  if (!checked) {
+                    setValue("deathDate", "");
+                    setValue("deathTithi", "");
+                  }
+                }}
+              />
+              {isDeceasedChecked && (
+                <div className="grid gap-3 pt-0.5 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="person-death">
+                      Death Date{" "}
+                      <span className="font-normal text-muted-foreground">(Optional)</span>
+                    </Label>
+                    <Input
+                      id="person-death"
+                      type="date"
+                      className="bg-card"
+                      aria-invalid={Boolean(errors.deathDate)}
+                      {...register("deathDate")}
+                    />
+                    {errors.deathDate && (
+                      <p className="text-xs font-medium text-destructive">
+                        {errors.deathDate.message}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="person-death-tithi">
+                      Death Tithi{" "}
+                      <span className="font-normal text-muted-foreground">(Hindu Calendar)</span>
+                    </Label>
+                    <Input
+                      id="person-death-tithi"
+                      className="bg-card"
+                      placeholder="e.g., Shravan Vad Amavasya"
+                      {...register("deathTithi")}
+                    />
+                  </div>
+                </div>
               )}
             </div>
 

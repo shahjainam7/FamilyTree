@@ -75,6 +75,7 @@ def get_dashboard_summary(
             PersonModel.family_id.in_(family_ids),
             PersonModel.birth_date.isnot(None),
             PersonModel.death_date.is_(None),
+            PersonModel.is_deceased.is_(False),
         )
         .all()
         if family_ids

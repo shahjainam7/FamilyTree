@@ -90,7 +90,7 @@ export function PersonCard({ person, onEdit, onDelete }: PersonCardProps) {
             <Badge variant="secondary" className="text-[11px] px-2 py-0">
               Gen {person.generation}
             </Badge>
-            {person.deathDate && (
+            {(person.isDeceased || person.deathDate || person.deathTithi) && (
               <Badge variant="outline" className="text-[11px] px-2 py-0">
                 Memorial
               </Badge>
@@ -102,7 +102,9 @@ export function PersonCard({ person, onEdit, onDelete }: PersonCardProps) {
       <div className="mt-3.5 space-y-1.5 border-t border-border/70 pt-3 text-xs text-muted-foreground">
         <p className="flex items-center gap-2">
           <Calendar className="h-3.5 w-3.5 shrink-0 text-sage" />
-          <span>{formatLifespan(person.birthDate, person.deathDate)}</span>
+          <span>
+            {formatLifespan(person.birthDate, person.deathDate, person.isDeceased)}
+          </span>
         </p>
         {person.occupation && (
           <p className="flex items-center gap-2 truncate">

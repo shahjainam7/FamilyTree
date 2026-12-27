@@ -16,10 +16,18 @@ export interface UnionNodeData extends Record<string, unknown> {
   label?: string;
 }
 
+export interface GenerationLabelNodeData extends Record<string, unknown> {
+  generation: number;
+}
+
 export type PersonFlowNode = Node<PersonNodeData, "person">;
 export type UnionFlowNode = Node<UnionNodeData, "union">;
-export type FamilyFlowNode = PersonFlowNode | UnionFlowNode;
+export type GenerationLabelFlowNode = Node<GenerationLabelNodeData, "genLabel">;
+export type FamilyFlowNode =
+  | PersonFlowNode
+  | UnionFlowNode
+  | GenerationLabelFlowNode;
 
-export const PERSON_NODE_WIDTH = 224;
-export const PERSON_NODE_HEIGHT = 96;
-export const UNION_NODE_SIZE = 24;
+export const PERSON_NODE_WIDTH = 184;
+export const PERSON_NODE_HEIGHT = 72;
+export const UNION_NODE_SIZE = 20;
