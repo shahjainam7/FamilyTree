@@ -31,3 +31,11 @@ VITE_USE_MOCK_API=false
 npm run dev
 ```
 (If you previously logged in using mock mode, sign out once and sign back in to receive a real JWT token.)
+
+
+## Running locally using Ngrok
+1. **Starting the Frontend and backend using this two commands**
+```powershell
+ngrok start frontend --config="C:\ngrok-configs\frontend.yml"
+ngrok start backend --config="C:\ngrok-configs\backend.yml" 
+```

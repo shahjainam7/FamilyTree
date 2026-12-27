@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,6 +20,9 @@ import {
 } from "@/components/ui/dialog";
 import { USE_MOCK_API } from "@/services/api-client";
 import { authService } from "@/services/auth.service";
+import { invitationsService } from "@/services/invitations.service";
+import { familyKeys } from "@/hooks/useFamilies";
+import { invitationKeys } from "@/hooks/useInvitations";
 import { useAuth } from "./AuthContext";
 import { AuthLayout } from "./AuthLayout";
 
@@ -39,6 +43,10 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const prefillEmail = searchParams.get("email") ?? "";
+  const inviteId = searchParams.get("invite") ?? "";
   const from =
     (location.state as { from?: { pathname?: string } } | null)?.from
       ?.pathname ?? "/";
@@ -56,7 +64,7 @@ export function LoginPage() {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: "",
+      email: prefillEmail,
       password: "",
       rememberMe: true,
     },
@@ -71,6 +79,26 @@ export function LoginPage() {
     setFormError(null);
     try {
       await login(values);
+
+      if (inviteId) {
+        try {
+          const accepted = await invitationsService.accept(inviteId);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: familyKeys.all }),
+            queryClient.invalidateQueries({ queryKey: familyKeys.dashboard }),
+            queryClient.invalidateQueries({ queryKey: invitationKeys.all }),
+          ]);
+          toast.success(`Invitation accepted — welcome to ${accepted.familyName}`);
+          navigate(`/families/${accepted.familyId}`, { replace: true });
+          return;
+        } catch (inviteErr) {
+          toast.error("Signed in, but could not accept invitation", {
+            description:
+              inviteErr instanceof Error ? inviteErr.message : undefined,
+          });
+        }
+      }
+
       toast.success("Welcome back to FamilyRoots");
       navigate(from, { replace: true });
     } catch (error) {

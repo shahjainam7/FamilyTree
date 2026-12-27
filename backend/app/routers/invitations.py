@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.email_service import send_invitation_email
 from app.helpers import log_activity, new_id, require_family_access
 from app.models import FamilyMembershipModel, InvitationModel, UserModel
 from app.schemas import CreateInvitationIn, InvitationOut
@@ -56,6 +57,7 @@ def list_invitations(
 def send_invitation(
     family_id: str,
     payload: CreateInvitationIn,
+    background_tasks: BackgroundTasks,
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -90,22 +92,124 @@ def send_invitation(
     log_activity(db, family, current_user, f"sent {payload.role} invitation to", email, "invitation")
     db.commit()
     db.refresh(inv)
+    background_tasks.add_task(
+        send_invitation_email,
+        to_email=email,
+        family_name=family.name,
+        role=payload.role,
+        invited_by=current_user.full_name,
+        invitation_id=inv.id,
+    )
+    return _serialize_invitation(inv)
+
+
+@router.get("/invitations/{invitation_id}/info")
+def get_invitation_info(
+    invitation_id: str,
+    db: Session = Depends(get_db),
+):
+    """Public read-only invitation details for the accept-invitation page."""
+    inv = db.get(InvitationModel, invitation_id)
+    if not inv:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation not found or has been cancelled.",
+        )
+    account_exists = (
+        db.query(UserModel).filter(UserModel.email == inv.email.lower()).first()
+        is not None
+    )
+    return {
+        "id": inv.id,
+        "familyId": inv.family_id,
+        "familyName": inv.family.name if inv.family else "Family Tree",
+        "email": inv.email,
+        "role": inv.role,
+        "status": inv.status,
+        "invitedBy": inv.invited_by,
+        "sentAt": inv.sent_at.isoformat(),
+        "accountExists": account_exists,
+    }
+
+
+@router.post("/invitations/{invitation_id}/accept", response_model=InvitationOut)
+def accept_invitation(
+    invitation_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Accept an invitation for the signed-in user and grant family tree membership."""
+    inv = db.get(InvitationModel, invitation_id)
+    if not inv:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation not found or has been cancelled.",
+        )
+
+    if current_user.email.strip().lower() != inv.email.strip().lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This invitation was sent to {inv.email}. Please sign in with that email address.",
+        )
+
+    family = inv.family
+    if inv.status != "accepted":
+        inv.status = "accepted"
+
+    existing_membership = (
+        db.query(FamilyMembershipModel)
+        .filter(
+            FamilyMembershipModel.family_id == inv.family_id,
+            FamilyMembershipModel.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not existing_membership:
+        db.add(
+            FamilyMembershipModel(
+                id=new_id("mem"),
+                family_id=inv.family_id,
+                user_id=current_user.id,
+                role=inv.role,
+            )
+        )
+        if family:
+            log_activity(
+                db,
+                family,
+                current_user,
+                f"accepted {inv.role} invitation to",
+                family.name,
+                "invitation",
+            )
+
+    db.commit()
+    db.refresh(inv)
     return _serialize_invitation(inv)
 
 
 @router.post("/invitations/{invitation_id}/resend", response_model=InvitationOut)
 def resend_invitation(
     invitation_id: str,
+    background_tasks: BackgroundTasks,
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     inv = db.get(InvitationModel, invitation_id)
     if not inv:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found.")
-    require_family_access(db, inv.family_id, current_user, {"owner", "admin"})
+    family, _ = require_family_access(db, inv.family_id, current_user, {"owner", "admin"})
     inv.sent_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(inv)
+    background_tasks.add_task(
+        send_invitation_email,
+        to_email=inv.email,
+        family_name=family.name,
+        role=inv.role,
+        invited_by=current_user.full_name,
+        invitation_id=inv.id,
+    )
     return _serialize_invitation(inv)
 
 

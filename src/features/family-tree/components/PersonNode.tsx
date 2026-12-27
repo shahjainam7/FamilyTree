@@ -102,6 +102,11 @@ function PersonNodeComponent({ data }: NodeProps<PersonFlowNode>) {
           <span className="inline-flex items-center rounded-full bg-sage-soft/90 px-2 py-0.5 text-[10px] font-semibold text-forest">
             Gen {person.generation}
           </span>
+          {typeof person.birthOrder === "number" && (
+            <span className="inline-flex items-center rounded-full bg-gold-soft px-1.5 py-0.5 text-[10px] font-semibold text-[#5f4722]">
+              #{person.birthOrder}
+            </span>
+          )}
           {isDeceased && (
             <span className="inline-flex items-center rounded-full border border-border bg-ivory px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
               Memorial

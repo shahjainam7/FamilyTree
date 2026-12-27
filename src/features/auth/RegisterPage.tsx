@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,6 +9,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { familyKeys } from "@/hooks/useFamilies";
+import { invitationKeys } from "@/hooks/useInvitations";
+import { invitationsService } from "@/services/invitations.service";
 import { useAuth } from "./AuthContext";
 import { AuthLayout } from "./AuthLayout";
 
@@ -35,6 +39,10 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 export function RegisterPage() {
   const { register: registerUser } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const prefillEmail = searchParams.get("email") ?? "";
+  const inviteId = searchParams.get("invite") ?? "";
 
   const [showPassword, setShowPassword] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -47,7 +55,7 @@ export function RegisterPage() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       fullName: "",
-      email: "",
+      email: prefillEmail,
       password: "",
       confirmPassword: "",
     },
@@ -61,10 +69,31 @@ export function RegisterPage() {
         email: values.email,
         password: values.password,
       });
+
+      let targetFamilyId: string | null = null;
+      if (inviteId) {
+        try {
+          const accepted = await invitationsService.accept(inviteId);
+          targetFamilyId = accepted.familyId;
+        } catch {
+          // Backend registration already auto-accepts matching pending invites
+        }
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: familyKeys.all }),
+        queryClient.invalidateQueries({ queryKey: familyKeys.dashboard }),
+        queryClient.invalidateQueries({ queryKey: invitationKeys.all }),
+      ]);
+
       toast.success("Account created", {
-        description: "Welcome to FamilyRoots!",
+        description: targetFamilyId
+          ? "Your invitation has been accepted—welcome to the family tree!"
+          : "Welcome to FamilyRoots!",
       });
-      navigate("/", { replace: true });
+      navigate(targetFamilyId ? `/families/${targetFamilyId}` : "/", {
+        replace: true,
+      });
     } catch (error) {
       setFormError(
         error instanceof Error
