@@ -23,28 +23,43 @@ import { personKeys } from "@/hooks/usePersons";
 import { familyKeys } from "@/hooks/useFamilies";
 import type { Person, Relationship, RelationshipType } from "@/types";
 
-const quickSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(2, "Full name must be at least 2 characters.")
-    .max(100, "Name is too long."),
-  gender: z.enum(["male", "female", "other", "unspecified"]),
-  birthDate: z.string().optional(),
-  birthOrder: z
-    .string()
-    .optional()
-    .refine(
-      (v) => {
-        if (!v || !v.trim()) return true;
-        const n = Number(v);
-        return Number.isInteger(n) && n >= 1 && n <= 50;
-      },
-      { message: "Order must be a whole number from 1 to 50." }
-    ),
-  occupation: z.string().trim().max(100).optional(),
-  birthplace: z.string().trim().max(120).optional(),
-});
+const quickSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, "Full name must be at least 2 characters.")
+      .max(100, "Name is too long."),
+    gender: z.enum(["male", "female", "other", "unspecified"]),
+    birthDate: z.string().optional(),
+    deathDate: z.string().optional(),
+    birthTithi: z.string().trim().max(160, "Tithi text is too long.").optional(),
+    deathTithi: z.string().trim().max(160, "Tithi text is too long.").optional(),
+    isDeceased: z.boolean().optional(),
+    birthOrder: z
+      .string()
+      .optional()
+      .refine(
+        (v) => {
+          if (!v || !v.trim()) return true;
+          const n = Number(v);
+          return Number.isInteger(n) && n >= 1 && n <= 50;
+        },
+        { message: "Order must be a whole number from 1 to 50." }
+      ),
+    occupation: z.string().trim().max(100).optional(),
+    birthplace: z.string().trim().max(120).optional(),
+  })
+  .refine(
+    (values) => {
+      if (!values.birthDate || !values.deathDate) return true;
+      return values.deathDate >= values.birthDate;
+    },
+    {
+      message: "Death date cannot be earlier than birth date.",
+      path: ["deathDate"],
+    }
+  );
 
 type QuickValues = z.infer<typeof quickSchema>;
 
@@ -136,6 +151,8 @@ export function QuickAddRelativeDialog({
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<QuickValues>({
     resolver: zodResolver(quickSchema),
@@ -143,11 +160,17 @@ export function QuickAddRelativeDialog({
       fullName: "",
       gender: "unspecified",
       birthDate: "",
+      deathDate: "",
+      birthTithi: "",
+      deathTithi: "",
+      isDeceased: false,
       birthOrder: "",
       occupation: "",
       birthplace: "",
     },
   });
+
+  const isDeceasedChecked = Boolean(watch("isDeceased"));
 
   React.useEffect(() => {
     if (open) {
@@ -155,6 +178,10 @@ export function QuickAddRelativeDialog({
         fullName: "",
         gender: "unspecified",
         birthDate: "",
+        deathDate: "",
+        birthTithi: "",
+        deathTithi: "",
+        isDeceased: false,
         birthOrder: "",
         occupation: "",
         birthplace: "",
@@ -186,6 +213,12 @@ export function QuickAddRelativeDialog({
         fullName: values.fullName,
         gender: values.gender,
         birthDate: values.birthDate || undefined,
+        deathDate: values.isDeceased ? values.deathDate || undefined : undefined,
+        birthTithi: values.birthTithi || undefined,
+        deathTithi: values.isDeceased ? values.deathTithi || undefined : undefined,
+        isDeceased: Boolean(
+          values.isDeceased || values.deathDate || values.deathTithi
+        ),
         birthOrder: parsedOrder,
         occupation: values.occupation || undefined,
         birthplace: values.birthplace || undefined,
@@ -306,20 +339,81 @@ export function QuickAddRelativeDialog({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="quick-gender">Gender</Label>
-              <Select id="quick-gender" {...register("gender")}>
-                <option value="unspecified">Not specified</option>
-                <option value="female">Female</option>
-                <option value="male">Male</option>
-                <option value="other">Other</option>
-              </Select>
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="quick-gender">Gender</Label>
+            <Select id="quick-gender" {...register("gender")}>
+              <option value="unspecified">Not specified</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="other">Other</option>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="quick-birth">Birth Date</Label>
               <Input id="quick-birth" type="date" {...register("birthDate")} />
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="quick-birth-tithi">
+                Birth Tithi{" "}
+                <span className="font-normal text-muted-foreground">(Optional)</span>
+              </Label>
+              <Input
+                id="quick-birth-tithi"
+                placeholder="e.g., Kartik Shukla Purnima"
+                {...register("birthTithi")}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2.5 rounded-lg border border-border bg-ivory/70 p-3">
+            <Checkbox
+              label="No longer living (Deceased)"
+              checked={isDeceasedChecked}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setValue("isDeceased", checked);
+                if (!checked) {
+                  setValue("deathDate", "");
+                  setValue("deathTithi", "");
+                }
+              }}
+            />
+            {isDeceasedChecked && (
+              <div className="grid grid-cols-1 gap-2.5 pt-0.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="quick-death">
+                    Death Date{" "}
+                    <span className="font-normal text-muted-foreground">(Optional)</span>
+                  </Label>
+                  <Input
+                    id="quick-death"
+                    type="date"
+                    className="bg-card"
+                    aria-invalid={Boolean(errors.deathDate)}
+                    {...register("deathDate")}
+                  />
+                  {errors.deathDate && (
+                    <p className="text-xs font-medium text-destructive">
+                      {errors.deathDate.message}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="quick-death-tithi">
+                    Death Tithi{" "}
+                    <span className="font-normal text-muted-foreground">(Optional)</span>
+                  </Label>
+                  <Input
+                    id="quick-death-tithi"
+                    className="bg-card"
+                    placeholder="e.g., Shravan Vad Amavasya"
+                    {...register("deathTithi")}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">

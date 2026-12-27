@@ -11,10 +11,10 @@ function UnionNodeComponent({ data }: NodeProps<UnionFlowNode>) {
     <div
       title={data.label ?? "Spouse connection"}
       className={cn(
-        "flex h-6 w-6 items-center justify-center rounded-full border shadow-xs",
+        "flex h-5 w-5 items-center justify-center rounded-full border shadow-sm",
         isFormer
           ? "border-dashed border-muted-foreground/60 bg-ivory text-muted-foreground"
-          : "border-gold bg-gold-soft text-[#7A5B2A]"
+          : "border-[#C99B4E] bg-gold-soft text-[#7A5B2A]"
       )}
     >
       <Handle
@@ -36,7 +36,7 @@ function UnionNodeComponent({ data }: NodeProps<UnionFlowNode>) {
         className="!h-1 !w-1 !border-0 !bg-transparent"
       />
       <Heart
-        className={cn("h-3 w-3", !isFormer && "fill-gold/60")}
+        className={cn("h-2.5 w-2.5", !isFormer && "fill-gold/70")}
         aria-hidden="true"
       />
     </div>

@@ -88,6 +88,9 @@ export interface Person {
   gender: Gender;
   birthDate?: string;
   deathDate?: string;
+  birthTithi?: string;
+  deathTithi?: string;
+  isDeceased?: boolean;
   birthplace?: string;
   occupation?: string;
   biography?: string;
@@ -102,6 +105,9 @@ export interface CreatePersonPayload {
   gender: Gender;
   birthDate?: string;
   deathDate?: string;
+  birthTithi?: string;
+  deathTithi?: string;
+  isDeceased?: boolean;
   birthplace?: string;
   occupation?: string;
   biography?: string;
