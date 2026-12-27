@@ -66,15 +66,57 @@ export interface CreateInvitationPayload {
   role: Exclude<FamilyRole, "owner">;
 }
 
+export interface InvitationInfo extends Invitation {
+  accountExists: boolean;
+}
+
 /**
  * Invitations service layer.
  * Expected FastAPI endpoints:
  *   GET    /invitations
+ *   GET    /invitations/{id}/info
  *   POST   /families/{familyId}/invitations
+ *   POST   /invitations/{id}/accept
  *   POST   /invitations/{id}/resend
  *   DELETE /invitations/{id}
  */
 export const invitationsService = {
+  async getInfo(invitationId: string): Promise<InvitationInfo> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.get<InvitationInfo>(
+        `/invitations/${invitationId}/info`
+      );
+      return data;
+    }
+
+    await delay(180);
+    const inv = loadMockInvitations().find((i) => i.id === invitationId);
+    if (!inv) {
+      throw new Error("Invitation not found or has been cancelled.");
+    }
+    return { ...inv, accountExists: false };
+  },
+
+  async accept(invitationId: string): Promise<Invitation> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.post<Invitation>(
+        `/invitations/${invitationId}/accept`
+      );
+      return data;
+    }
+
+    await delay(220);
+    const items = loadMockInvitations();
+    const idx = items.findIndex((i) => i.id === invitationId);
+    if (idx === -1) {
+      throw new Error("Invitation not found.");
+    }
+    const updated: Invitation = { ...items[idx], status: "accepted" };
+    const next = [...items];
+    next[idx] = updated;
+    saveMockInvitations(next);
+    return updated;
+  },
   async list(): Promise<Invitation[]> {
     if (!USE_MOCK_API) {
       const { data } = await apiClient.get<Invitation[]>("/invitations");
