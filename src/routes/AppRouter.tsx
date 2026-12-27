@@ -7,6 +7,7 @@ import { PersonProfilePage } from "@/features/persons/PersonProfilePage";
 import { FamilyTreePage } from "@/features/family-tree/FamilyTreePage";
 import { TimelinePage } from "@/features/timeline/TimelinePage";
 import { InvitationsPage } from "@/features/invitations/InvitationsPage";
+import { AcceptInvitationPage } from "@/features/invitations/AcceptInvitationPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
@@ -15,9 +16,10 @@ import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
 export function AppRouter() {
   return (
     <Routes>
-      {/* Public authentication routes */}
+      {/* Public authentication & invitation acceptance routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
 
       {/* Authenticated application shell */}
       <Route

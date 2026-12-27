@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.helpers import new_id
-from app.models import UserModel
+from app.email_service import send_password_reset_email
+from app.helpers import log_activity, new_id
+from app.models import FamilyMembershipModel, InvitationModel, UserModel
 from app.schemas import (
     AuthSessionOut,
     ForgotPasswordIn,
@@ -48,6 +49,47 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)):
         title="Family Archivist",
     )
     db.add(user)
+    db.flush()
+
+    # Auto-accept any pending invitations for this email so the new user
+    # immediately has access to every family tree they were invited to.
+    pending_invites = (
+        db.query(InvitationModel)
+        .filter(
+            InvitationModel.email == email,
+            InvitationModel.status == "pending",
+        )
+        .all()
+    )
+    for inv in pending_invites:
+        inv.status = "accepted"
+        exists = (
+            db.query(FamilyMembershipModel)
+            .filter(
+                FamilyMembershipModel.family_id == inv.family_id,
+                FamilyMembershipModel.user_id == user.id,
+            )
+            .first()
+        )
+        if not exists:
+            db.add(
+                FamilyMembershipModel(
+                    id=new_id("mem"),
+                    family_id=inv.family_id,
+                    user_id=user.id,
+                    role=inv.role,
+                )
+            )
+            if inv.family:
+                log_activity(
+                    db,
+                    inv.family,
+                    user,
+                    f"joined as {inv.role} in",
+                    inv.family.name,
+                    "invitation",
+                )
+
     db.commit()
     db.refresh(user)
 
@@ -70,9 +112,11 @@ def login(payload: LoginIn, db: Session = Depends(get_db)):
 
 
 @router.post("/forgot-password")
-def forgot_password(payload: ForgotPasswordIn):
+def forgot_password(payload: ForgotPasswordIn, background_tasks: BackgroundTasks):
+    email = payload.email.strip().lower()
+    background_tasks.add_task(send_password_reset_email, to_email=email)
     return {
-        "message": f"If an account exists for {payload.email.strip().lower()}, reset instructions have been queued."
+        "message": f"If an account exists for {email}, reset instructions have been queued."
     }
 
 

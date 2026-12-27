@@ -5,8 +5,20 @@ import axios, { type AxiosError } from "axios";
  * Reads configuration from Vite environment variables so we can switch
  * between mock mode and the live API without touching UI components.
  */
-export const API_BASE_URL =
+const rawApiBaseUrl =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
+
+// When opened via a public tunnel (e.g. ngrok HTTPS), route through Vite's
+// /api proxy so the browser avoids CORS and loopback/mixed-content blocks.
+export const API_BASE_URL =
+  !isLocalHost && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/.test(rawApiBaseUrl)
+    ? "/api"
+    : rawApiBaseUrl;
 
 export const USE_MOCK_API =
   String(import.meta.env.VITE_USE_MOCK_API ?? "true").toLowerCase() !== "false";
