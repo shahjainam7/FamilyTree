@@ -110,6 +110,9 @@ class PersonOut(CamelModel):
     gender: Gender = "unspecified"
     birth_date: str | None = None
     death_date: str | None = None
+    birth_tithi: str | None = None
+    death_tithi: str | None = None
+    is_deceased: bool = False
     birthplace: str | None = None
     occupation: str | None = None
     biography: str | None = None
@@ -124,6 +127,9 @@ class CreatePersonIn(CamelModel):
     gender: Gender = "unspecified"
     birth_date: str | None = None
     death_date: str | None = None
+    birth_tithi: str | None = Field(default=None, max_length=160)
+    death_tithi: str | None = Field(default=None, max_length=160)
+    is_deceased: bool = False
     birthplace: str | None = None
     occupation: str | None = None
     biography: str | None = None
@@ -137,6 +143,9 @@ class UpdatePersonIn(CamelModel):
     gender: Gender | None = None
     birth_date: str | None = None
     death_date: str | None = None
+    birth_tithi: str | None = Field(default=None, max_length=160)
+    death_tithi: str | None = Field(default=None, max_length=160)
+    is_deceased: bool | None = None
     birthplace: str | None = None
     occupation: str | None = None
     biography: str | None = None

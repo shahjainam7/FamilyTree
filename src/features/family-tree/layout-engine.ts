@@ -1,6 +1,7 @@
 import { MarkerType, type Edge } from "@xyflow/react";
 import { comparePersonsByAge } from "@/lib/formatters";
 import type { Person, Relationship } from "@/types";
+import { getGenerationTheme } from "./generation-theme";
 import {
   PERSON_NODE_HEIGHT,
   PERSON_NODE_WIDTH,
@@ -8,10 +9,10 @@ import {
   type FamilyFlowNode,
 } from "./tree-types";
 
-const SPOUSE_GAP = 64;
-const SIBLING_GAP = 64;
-const ROOT_TREE_GAP = 120;
-const GENERATION_ROW_HEIGHT = 188;
+const SPOUSE_GAP = 38;
+const SIBLING_GAP = 32;
+const ROOT_TREE_GAP = 76;
+const GENERATION_ROW_HEIGHT = 136;
 
 export interface LayoutResult {
   nodes: FamilyFlowNode[];
@@ -394,6 +395,31 @@ export async function computeFamilyTreeLayout(
     };
   });
 
+  // Add generation label pills aligned along the left margin of each row
+  const minTreeX = Math.min(
+    ...persons.map((p) => finalPos.get(p.id)?.x ?? 0)
+  );
+  const labelRows = Array.from(
+    new Set(persons.map((p) => getRow(p.id)))
+  ).sort((a, b) => a - b);
+
+  for (const row of labelRows) {
+    nodes.push({
+      id: `gen-label-${row + 1}`,
+      type: "genLabel",
+      position: {
+        x: minTreeX - 96,
+        y: row * GENERATION_ROW_HEIGHT + PERSON_NODE_HEIGHT / 2 - 16,
+      },
+      selectable: false,
+      draggable: false,
+      focusable: false,
+      data: {
+        generation: row + 1,
+      },
+    });
+  }
+
   // Build Union junction nodes & clean orthogonal edges
   const edges: Edge[] = [];
   for (const union of unions) {
@@ -424,7 +450,7 @@ export async function computeFamilyTreeLayout(
     });
 
     const isFormer = union.type === "former_spouse";
-    const spouseStroke = isFormer ? "#9A8F82" : "#D6B98C";
+    const spouseStroke = isFormer ? "#B8B0A3" : "#E6C78A";
 
     edges.push({
       id: `edge-${union.id}-left`,
@@ -435,7 +461,7 @@ export async function computeFamilyTreeLayout(
       type: "straight",
       style: {
         stroke: spouseStroke,
-        strokeWidth: 2,
+        strokeWidth: 2.5,
         strokeDasharray: isFormer ? "5 4" : undefined,
       },
     });
@@ -449,11 +475,12 @@ export async function computeFamilyTreeLayout(
       type: "straight",
       style: {
         stroke: spouseStroke,
-        strokeWidth: 2,
+        strokeWidth: 2.5,
         strokeDasharray: isFormer ? "5 4" : undefined,
       },
     });
 
+    const parentTheme = getGenerationTheme(getRow(union.personA) + 1);
     for (const childId of union.sharedChildIds) {
       edges.push({
         id: `edge-${union.id}-child-${childId}`,
@@ -464,13 +491,14 @@ export async function computeFamilyTreeLayout(
         type: "smoothstep",
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: "#6C7E69",
-          width: 12,
-          height: 12,
+          color: parentTheme.edgeOnDark,
+          width: 13,
+          height: 13,
         },
         style: {
-          stroke: "#6C7E69",
-          strokeWidth: 1.75,
+          stroke: parentTheme.edgeOnDark,
+          strokeWidth: 2.25,
+          opacity: 0.95,
         },
       });
     }
@@ -484,6 +512,8 @@ export async function computeFamilyTreeLayout(
 
     const isSpecial =
       rel.type === "adoptive_parent" || rel.type === "step_parent";
+    const parentTheme = getGenerationTheme(getRow(rel.sourcePersonId) + 1);
+    const edgeColor = isSpecial ? "#E2B571" : parentTheme.edgeOnDark;
 
     edges.push({
       id: `edge-direct-${rel.id}`,
@@ -498,18 +528,19 @@ export async function computeFamilyTreeLayout(
           : rel.type === "step_parent"
             ? "Step"
             : undefined,
-      labelStyle: { fontSize: 10, fill: "#5C6660", fontWeight: 500 },
-      labelBgStyle: { fill: "#F7F5EF", fillOpacity: 0.92 },
+      labelStyle: { fontSize: 10, fill: "#1F2623", fontWeight: 600 },
+      labelBgStyle: { fill: "#F7F5EF", fillOpacity: 0.96 },
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        color: isSpecial ? "#B08A52" : "#6C7E69",
-        width: 12,
-        height: 12,
+        color: edgeColor,
+        width: 13,
+        height: 13,
       },
       style: {
-        stroke: isSpecial ? "#B08A52" : "#6C7E69",
-        strokeWidth: 1.75,
+        stroke: edgeColor,
+        strokeWidth: 2.25,
         strokeDasharray: isSpecial ? "5 4" : undefined,
+        opacity: 0.95,
       },
     });
   }

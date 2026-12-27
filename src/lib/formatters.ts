@@ -75,13 +75,20 @@ export function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function formatLifespan(birthDate?: string, deathDate?: string): string {
+export function formatLifespan(
+  birthDate?: string,
+  deathDate?: string,
+  isDeceased?: boolean
+): string {
   const birthYear = birthDate ? new Date(birthDate + "T00:00:00").getFullYear() : null;
   const deathYear = deathDate ? new Date(deathDate + "T00:00:00").getFullYear() : null;
+  const deceased = Boolean(isDeceased || deathDate);
 
   if (birthYear && deathYear) return `${birthYear} – ${deathYear}`;
+  if (birthYear && deceased) return `${birthYear} – Deceased`;
   if (birthYear) return `Born ${birthYear}`;
   if (deathYear) return `Passed ${deathYear}`;
+  if (deceased) return "Deceased";
   return "Dates unknown";
 }
 

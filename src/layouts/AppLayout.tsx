@@ -35,6 +35,9 @@ export function AppLayout() {
     });
   };
 
+  const isFullWidthRoute =
+    location.pathname === "/tree" || /\/families\/[^/]+\/tree$/.test(location.pathname);
+
   return (
     <AppShellProvider>
       <div className="flex min-h-screen w-full bg-background text-foreground">
@@ -48,7 +51,13 @@ export function AppLayout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopNavbar onOpenMobileMenu={() => setMobileOpen(true)} />
 
-          <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <main
+            className={
+              isFullWidthRoute
+                ? "w-full flex-1 px-3 py-3 sm:px-4 sm:py-4"
+                : "mx-auto w-full max-w-[1380px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+            }
+          >
             <ErrorBoundary key={location.pathname}>
               <Outlet key={location.pathname} />
             </ErrorBoundary>

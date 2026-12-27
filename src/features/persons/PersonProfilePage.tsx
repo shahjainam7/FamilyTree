@@ -353,7 +353,14 @@ export function PersonProfilePage() {
     );
   }
 
-  const age = calculateAge(person.birthDate, person.deathDate);
+  const isDeceased = Boolean(
+    person.isDeceased || person.deathDate || person.deathTithi
+  );
+  const age = isDeceased
+    ? person.deathDate
+      ? calculateAge(person.birthDate, person.deathDate)
+      : null
+    : calculateAge(person.birthDate);
 
   return (
     <div className="space-y-6">
@@ -407,7 +414,7 @@ export function PersonProfilePage() {
             <div className="min-w-0 flex-1 space-y-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">Generation {person.generation}</Badge>
-                {person.deathDate ? (
+                {isDeceased ? (
                   <Badge variant="outline">In Loving Memory</Badge>
                 ) : (
                   <Badge variant="gold">Living</Badge>
@@ -421,7 +428,7 @@ export function PersonProfilePage() {
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-4 w-4 text-sage" />
-                  {formatLifespan(person.birthDate, person.deathDate)}
+                  {formatLifespan(person.birthDate, person.deathDate, isDeceased)}
                   {age !== null && (
                     <span className="text-xs">
                       ({person.deathDate ? `lived ${age} yrs` : `age ${age}`})
@@ -518,11 +525,17 @@ export function PersonProfilePage() {
                   label="Born"
                   value={formatCalendarDate(person.birthDate)}
                 />
+                {person.birthTithi && (
+                  <DetailRow label="Birth Tithi" value={person.birthTithi} />
+                )}
                 {person.deathDate && (
                   <DetailRow
                     label="Passed"
                     value={formatCalendarDate(person.deathDate)}
                   />
+                )}
+                {person.deathTithi && (
+                  <DetailRow label="Death Tithi" value={person.deathTithi} />
                 )}
                 <DetailRow
                   label="Birthplace"

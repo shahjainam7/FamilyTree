@@ -35,6 +35,7 @@ export const dashboardService = {
       (person) =>
         Boolean(person.birthDate) &&
         !person.deathDate &&
+        !person.isDeceased &&
         familyMap.has(person.familyId)
     )
       .map((person) => ({

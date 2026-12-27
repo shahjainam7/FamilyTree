@@ -130,6 +130,9 @@ def serialize_person(person: PersonModel) -> PersonOut:
         gender=person.gender,  # type: ignore[arg-type]
         birth_date=person.birth_date,
         death_date=person.death_date,
+        birth_tithi=person.birth_tithi,
+        death_tithi=person.death_tithi,
+        is_deceased=bool(person.is_deceased or person.death_date or person.death_tithi),
         birthplace=person.birthplace,
         occupation=person.occupation,
         biography=person.biography,
