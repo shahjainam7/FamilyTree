@@ -19,7 +19,13 @@ CORS_ORIGINS = [
     if origin.strip()
 ]
 
-CORS_ORIGIN_REGEX = os.getenv("CORS_ORIGIN_REGEX", "").strip() or None
+CORS_ORIGIN_REGEX = (
+    os.getenv(
+        "CORS_ORIGIN_REGEX",
+        r"^https://shahjainam7-familytree(-[a-z0-9-]+)?\.vercel\.app$",
+    ).strip()
+    or None
+)
 
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
