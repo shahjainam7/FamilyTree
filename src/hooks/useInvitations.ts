@@ -102,17 +102,30 @@ export function useUpdateMemberRole(familyId: string) {
     mutationFn: ({
       membershipId,
       role,
+      notifyByEmail = true,
     }: {
       membershipId: string;
       role: Exclude<FamilyRole, "owner">;
-    }) => invitationsService.updateMemberRole(familyId, membershipId, role),
-    onSuccess: (updated) => {
+      notifyByEmail?: boolean;
+    }) =>
+      invitationsService.updateMemberRole(
+        familyId,
+        membershipId,
+        role,
+        notifyByEmail
+      ),
+    onSuccess: (updated, variables) => {
       queryClient.invalidateQueries({
         queryKey: invitationKeys.members(familyId),
       });
       queryClient.invalidateQueries({ queryKey: familyKeys.all });
       queryClient.invalidateQueries({ queryKey: familyKeys.dashboard });
-      toast.success(`Updated ${updated.fullName}'s role to ${updated.role}`);
+      toast.success(`Updated ${updated.fullName}'s role to ${updated.role}`, {
+        description:
+          variables.notifyByEmail !== false
+            ? "Email notification queued for this member."
+            : "Updated silently without sending an email.",
+      });
     },
     onError: (error: Error) => {
       toast.error("Could not update role", { description: error.message });

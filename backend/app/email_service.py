@@ -112,6 +112,46 @@ def send_invitation_email(
     return send_email(to_email, subject, text_body, html_body)
 
 
+def send_role_changed_email(
+    to_email: str,
+    member_name: str,
+    family_name: str,
+    old_role: str,
+    new_role: str,
+    changed_by: str,
+) -> bool:
+    app_url = f"{APP_BASE_URL}/"
+    subject = f"Your role in {family_name} was updated on FamilyRoots"
+    text_body = (
+        f"Hello {member_name},\n\n"
+        f"{changed_by} updated your role in \"{family_name}\" on FamilyRoots "
+        f"from {old_role.capitalize()} to {new_role.capitalize()}.\n\n"
+        f"Open FamilyRoots: {app_url}\n\n"
+        f"— FamilyRoots"
+    )
+    html_body = f"""
+    <div style="font-family: Inter, Arial, sans-serif; background:#F7F5EF; padding:24px; color:#1F2623;">
+      <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #E3DFD4; border-radius:12px; padding:28px;">
+        <h2 style="margin:0 0 12px; color:#233D35; font-family: Georgia, serif;">Role Updated</h2>
+        <p style="font-size:14px; line-height:1.6;">
+          Hello <strong>{member_name}</strong>,<br /><br />
+          <strong>{changed_by}</strong> updated your permission role in
+          <strong>{family_name}</strong> from
+          <strong>{old_role.capitalize()}</strong> to
+          <strong>{new_role.capitalize()}</strong>.
+        </p>
+        <p style="margin:24px 0;">
+          <a href="{app_url}"
+             style="display:inline-block; background:#233D35; color:#F7F5EF; text-decoration:none; padding:10px 20px; border-radius:8px; font-weight:600; font-size:14px;">
+            Open FamilyRoots
+          </a>
+        </p>
+      </div>
+    </div>
+    """
+    return send_email(to_email, subject, text_body, html_body)
+
+
 def send_password_reset_email(to_email: str) -> bool:
     reset_url = f"{APP_BASE_URL}/login"
     subject = "Reset your FamilyRoots password"
