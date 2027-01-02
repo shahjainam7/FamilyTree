@@ -30,9 +30,22 @@ CORS_ORIGIN_REGEX = (
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-# Email (Google SMTP) configuration.
-# When unset, emails are logged to the backend console.
+# Email configuration: Brevo HTTPS API (preferred on Render) with Google SMTP fallback.
+# When neither is configured, emails are logged to the backend console.
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:5173").rstrip("/")
+
+# Brevo (https://www.brevo.com) — works on Render free tier over HTTPS (port 443).
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+BREVO_FROM_EMAIL = (
+    os.getenv("BREVO_FROM_EMAIL", "").strip()
+    or os.getenv("SMTP_FROM_EMAIL", os.getenv("SMTP_USERNAME", "")).strip()
+)
+BREVO_FROM_NAME = (
+    os.getenv("BREVO_FROM_NAME", "").strip()
+    or os.getenv("SMTP_FROM_NAME", "FamilyRoots").strip()
+)
+
+# Google SMTP fallback (works locally; blocked on Render free tier).
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
