@@ -104,17 +104,25 @@ export function InvitationsPage() {
     }
   }, [families, selectedMembersFamilyId]);
 
+  const effectiveMembersFamilyId =
+    selectedMembersFamilyId || families[0]?.id || "";
+
   const activeMembersFamily = React.useMemo(
-    () => families.find((f) => f.id === selectedMembersFamilyId) ?? null,
-    [families, selectedMembersFamilyId]
+    () => families.find((f) => f.id === effectiveMembersFamilyId) ?? null,
+    [families, effectiveMembersFamilyId]
   );
   const canManageRoles =
     activeMembersFamily?.role === "owner" ||
     activeMembersFamily?.role === "admin";
 
-  const { data: activeMembers = [], isLoading: membersLoading } =
-    useFamilyMembers(selectedMembersFamilyId || undefined);
-  const updateMemberRole = useUpdateMemberRole(selectedMembersFamilyId);
+  const {
+    data: activeMembers = [],
+    isLoading: membersLoading,
+    isError: membersError,
+    error: membersErrorObj,
+    refetch: refetchMembers,
+  } = useFamilyMembers(effectiveMembersFamilyId || undefined);
+  const updateMemberRole = useUpdateMemberRole(effectiveMembersFamilyId);
 
   const handleRoleChange = (
     membershipId: string,
@@ -344,7 +352,7 @@ export function InvitationsPage() {
               <div className="w-full sm:w-72">
                 <Select
                   aria-label="Select family tree to view members"
-                  value={selectedMembersFamilyId}
+                  value={effectiveMembersFamilyId}
                   onChange={(e) => setSelectedMembersFamilyId(e.target.value)}
                   className="h-9 bg-ivory/70 font-medium"
                 >
@@ -365,6 +373,22 @@ export function InvitationsPage() {
 
           {membersLoading ? (
             <Skeleton className="h-44 w-full rounded-xl" />
+          ) : membersError ? (
+            <EmptyState
+              icon={<Users className="h-6 w-6 text-destructive" />}
+              title="Could not load active members"
+              description={
+                membersErrorObj instanceof Error
+                  ? membersErrorObj.message
+                  : "Please try again in a moment."
+              }
+              action={
+                <Button variant="outline" size="sm" onClick={() => refetchMembers()}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry
+                </Button>
+              }
+            />
           ) : activeMembers.length === 0 ? (
             <EmptyState
               icon={<Users className="h-6 w-6" />}
