@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { BrandLogo } from "@/components/common/BrandLogo";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -160,6 +160,9 @@ function SidebarContent({
           )}
         >
           <Avatar className="h-9 w-9 border-gold/40">
+            {user?.avatarUrl && (
+              <AvatarImage src={user.avatarUrl} alt={displayName} />
+            )}
             <AvatarFallback className="bg-forest text-ivory">
               {getInitials(displayName)}
             </AvatarFallback>

@@ -11,7 +11,9 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
-  updateUser: (patch: Partial<Pick<User, "fullName" | "title">>) => void;
+  updateUser: (
+    patch: Partial<Pick<User, "fullName" | "title" | "avatarUrl">>
+  ) => Promise<void>;
   logout: () => void;
 }
 
@@ -49,20 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateUser = React.useCallback(
-    (patch: Partial<Pick<User, "fullName" | "title">>) => {
-      setUser((prev) => {
-        if (!prev) return prev;
-        const next: User = { ...prev, ...patch };
-        try {
-          const storage = localStorage.getItem("familyroots_auth_user")
-            ? localStorage
-            : sessionStorage;
-          storage.setItem("familyroots_auth_user", JSON.stringify(next));
-        } catch {
-          // ignore storage errors
-        }
-        return next;
-      });
+    async (patch: Partial<Pick<User, "fullName" | "title" | "avatarUrl">>) => {
+      const updated = await authService.updateProfile(patch);
+      setUser(updated);
     },
     []
   );

@@ -276,6 +276,31 @@ def add_relationship(
             detail="A person cannot be linked to themselves.",
         )
 
+    # Prevent duplicate edges in the database (check both directions for spouses)
+    existing = (
+        db.query(RelationshipModel)
+        .filter(
+            RelationshipModel.family_id == family_id,
+            RelationshipModel.type == payload.type,
+            RelationshipModel.source_person_id == payload.source_person_id,
+            RelationshipModel.target_person_id == payload.target_person_id,
+        )
+        .first()
+    )
+    if not existing and payload.type in {"spouse", "former_spouse"}:
+        existing = (
+            db.query(RelationshipModel)
+            .filter(
+                RelationshipModel.family_id == family_id,
+                RelationshipModel.type == payload.type,
+                RelationshipModel.source_person_id == payload.target_person_id,
+                RelationshipModel.target_person_id == payload.source_person_id,
+            )
+            .first()
+        )
+    if existing:
+        return serialize_relationship(existing)
+
     rel = RelationshipModel(
         id=new_id("r"),
         family_id=family_id,

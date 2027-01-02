@@ -10,6 +10,7 @@ from app.schemas import (
     ForgotPasswordIn,
     LoginIn,
     RegisterIn,
+    UpdateProfileIn,
     UserOut,
 )
 from app.security import (
@@ -122,4 +123,22 @@ def forgot_password(payload: ForgotPasswordIn, background_tasks: BackgroundTasks
 
 @router.get("/me", response_model=UserOut)
 def get_me(current_user: UserModel = Depends(get_current_user)):
+    return _to_user_out(current_user)
+
+
+@router.put("/me", response_model=UserOut)
+def update_me(
+    payload: UpdateProfileIn,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name.strip()
+    if "title" in payload.model_fields_set:
+        current_user.title = payload.title.strip() if payload.title else None
+    if "avatar_url" in payload.model_fields_set:
+        current_user.avatar_url = payload.avatar_url or None
+
+    db.commit()
+    db.refresh(current_user)
     return _to_user_out(current_user)

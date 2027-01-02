@@ -99,6 +99,7 @@ export function QuickAddRelativeDialog({
   const [submitting, setSubmitting] = React.useState(false);
   const [coParentId, setCoParentId] = React.useState<string>("");
   const [linkAsSpouse, setLinkAsSpouse] = React.useState<boolean>(true);
+  const [linkChildIds, setLinkChildIds] = React.useState<string[]>([]);
 
   const memberMap = React.useMemo(
     () => new Map(members.map((m) => [m.id, m])),
@@ -147,6 +148,28 @@ export function QuickAddRelativeDialog({
     return list;
   }, [anchorPerson, relationships, memberMap]);
 
+  const anchorChildren = React.useMemo(() => {
+    if (!anchorPerson) return [];
+    const seen = new Set<string>();
+    const list: Person[] = [];
+    for (const rel of relationships) {
+      if (
+        rel.type !== "parent_child" &&
+        rel.type !== "adoptive_parent" &&
+        rel.type !== "step_parent"
+      ) {
+        continue;
+      }
+      if (rel.sourcePersonId !== anchorPerson.id) continue;
+      const child = memberMap.get(rel.targetPersonId);
+      if (child && !seen.has(child.id)) {
+        seen.add(child.id);
+        list.push(child);
+      }
+    }
+    return list;
+  }, [anchorPerson, relationships, memberMap]);
+
   const {
     register,
     handleSubmit,
@@ -190,8 +213,9 @@ export function QuickAddRelativeDialog({
         anchorSpouses.find((s) => s.type === "spouse") ?? anchorSpouses[0];
       setCoParentId(currentSpouse?.person.id ?? "");
       setLinkAsSpouse(true);
+      setLinkChildIds(anchorChildren.map((c) => c.id));
     }
-  }, [open, reset, anchorSpouses]);
+  }, [open, reset, anchorSpouses, anchorChildren]);
 
   if (!anchorPerson) return null;
 
@@ -271,6 +295,18 @@ export function QuickAddRelativeDialog({
         });
       }
 
+      // If adding a spouse to a parent who already has child(ren), link the selected
+      // existing child(ren) to the new spouse so both parents are connected in the DB
+      if (relationKind === "spouse" && linkChildIds.length > 0) {
+        for (const childId of linkChildIds) {
+          await personsService.addRelationship(familyId, {
+            sourcePersonId: created.id,
+            targetPersonId: childId,
+            type: "parent_child",
+          });
+        }
+      }
+
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: personKeys.byFamily(familyId) }),
         queryClient.invalidateQueries({
@@ -285,10 +321,14 @@ export function QuickAddRelativeDialog({
         relationKind === "child" && coParentId
           ? memberMap.get(coParentId)?.fullName
           : undefined;
+      const linkedChildrenCount =
+        relationKind === "spouse" ? linkChildIds.length : 0;
 
       toast.success(
         coParentName
           ? `Added ${created.fullName} as child of ${anchorPerson.fullName} & ${coParentName}`
+          : linkedChildrenCount > 0
+          ? `Added ${created.fullName} as spouse of ${anchorPerson.fullName} and linked ${linkedChildrenCount} existing ${linkedChildrenCount === 1 ? "child" : "children"}`
           : `Added ${created.fullName} as ${RELATION_COPY[relationKind].badge.toLowerCase()} of ${anchorPerson.fullName}`
       );
       onOpenChange(false);
@@ -484,6 +524,34 @@ export function QuickAddRelativeDialog({
                 checked={linkAsSpouse}
                 onChange={(e) => setLinkAsSpouse(e.target.checked)}
               />
+            </div>
+          )}
+
+          {relationKind === "spouse" && anchorChildren.length > 0 && (
+            <div className="space-y-2 rounded-lg border border-border bg-ivory/70 p-3">
+              <p className="text-xs font-semibold text-foreground">
+                Also link as parent of existing{" "}
+                {anchorChildren.length === 1 ? "child" : "children"}
+              </p>
+              <div className="max-h-32 space-y-1.5 overflow-y-auto">
+                {anchorChildren.map((child) => (
+                  <Checkbox
+                    key={child.id}
+                    label={child.fullName}
+                    checked={linkChildIds.includes(child.id)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setLinkChildIds((prev) =>
+                        checked
+                          ? prev.includes(child.id)
+                            ? prev
+                            : [...prev, child.id]
+                          : prev.filter((id) => id !== child.id)
+                      );
+                    }}
+                  />
+                ))}
+              </div>
             </div>
           )}
 
