@@ -100,6 +100,9 @@ export function QuickAddRelativeDialog({
   const [coParentId, setCoParentId] = React.useState<string>("");
   const [linkAsSpouse, setLinkAsSpouse] = React.useState<boolean>(true);
   const [linkChildIds, setLinkChildIds] = React.useState<string[]>([]);
+  const [edgeKind, setEdgeKind] = React.useState<
+    "parent_child" | "adoptive_parent" | "step_parent"
+  >("parent_child");
 
   const memberMap = React.useMemo(
     () => new Map(members.map((m) => [m.id, m])),
@@ -214,6 +217,7 @@ export function QuickAddRelativeDialog({
       setCoParentId(currentSpouse?.person.id ?? "");
       setLinkAsSpouse(true);
       setLinkChildIds(anchorChildren.map((c) => c.id));
+      setEdgeKind("parent_child");
     }
   }, [open, reset, anchorSpouses, anchorChildren]);
 
@@ -256,11 +260,11 @@ export function QuickAddRelativeDialog({
       if (relationKind === "parent") {
         sourcePersonId = created.id;
         targetPersonId = anchorPerson.id;
-        type = "parent_child";
+        type = edgeKind;
       } else if (relationKind === "child") {
         sourcePersonId = anchorPerson.id;
         targetPersonId = created.id;
-        type = "parent_child";
+        type = edgeKind;
       } else {
         sourcePersonId = anchorPerson.id;
         targetPersonId = created.id;
@@ -278,7 +282,7 @@ export function QuickAddRelativeDialog({
         await personsService.addRelationship(familyId, {
           sourcePersonId: coParentId,
           targetPersonId: created.id,
-          type: "parent_child",
+          type: edgeKind,
         });
       }
 
@@ -497,6 +501,28 @@ export function QuickAddRelativeDialog({
               />
             </div>
           </div>
+
+          {(relationKind === "parent" || relationKind === "child") && (
+            <div className="space-y-1.5">
+              <Label htmlFor="quick-edge-kind">Connection Type</Label>
+              <Select
+                id="quick-edge-kind"
+                value={edgeKind}
+                onChange={(e) =>
+                  setEdgeKind(
+                    e.target.value as
+                      | "parent_child"
+                      | "adoptive_parent"
+                      | "step_parent"
+                  )
+                }
+              >
+                <option value="parent_child">Biological</option>
+                <option value="adoptive_parent">Adoptive</option>
+                <option value="step_parent">Step</option>
+              </Select>
+            </div>
+          )}
 
           {relationKind === "child" && anchorSpouses.length > 0 && (
             <div className="space-y-1.5 rounded-lg border border-border bg-ivory/70 p-3">

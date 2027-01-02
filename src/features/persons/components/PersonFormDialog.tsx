@@ -120,6 +120,9 @@ export function PersonFormDialog({
   const [parent1Id, setParent1Id] = React.useState("");
   const [parent2Id, setParent2Id] = React.useState("");
   const [linkAsParentOfId, setLinkAsParentOfId] = React.useState("");
+  const [parentEdgeType, setParentEdgeType] = React.useState<
+    "parent_child" | "adoptive_parent" | "step_parent"
+  >("parent_child");
 
   const candidateMembers = React.useMemo(
     () =>
@@ -195,8 +198,45 @@ export function PersonFormDialog({
       setParent1Id(currentParentRels[0]?.sourcePersonId ?? "");
       setParent2Id(currentParentRels[1]?.sourcePersonId ?? "");
       setLinkAsParentOfId("");
+      setParentEdgeType(
+        currentParentRels[0]?.type === "adoptive_parent" ||
+          currentParentRels[0]?.type === "step_parent"
+          ? currentParentRels[0].type
+          : "parent_child"
+      );
     }
   }, [open, person, defaultGeneration, reset, currentParentRels]);
+
+  // All spouses / former spouses connected to the selected parent
+  const parent1Spouses = React.useMemo(() => {
+    if (!parent1Id) return [];
+    const memberMap = new Map(members.map((m) => [m.id, m]));
+    const seen = new Set<string>();
+    const list: Array<{ person: Person; type: "spouse" | "former_spouse" }> = [];
+
+    for (const rel of relationships) {
+      if (rel.type !== "spouse" && rel.type !== "former_spouse") continue;
+      if (rel.sourcePersonId !== parent1Id && rel.targetPersonId !== parent1Id) {
+        continue;
+      }
+      const otherId =
+        rel.sourcePersonId === parent1Id
+          ? rel.targetPersonId
+          : rel.sourcePersonId;
+      if (otherId === person?.id || seen.has(otherId)) continue;
+      const other = memberMap.get(otherId);
+      if (other) {
+        seen.add(otherId);
+        list.push({ person: other, type: rel.type });
+      }
+    }
+    return list;
+  }, [parent1Id, relationships, members, person?.id]);
+
+  const selectedParent1 = React.useMemo(
+    () => members.find((m) => m.id === parent1Id) ?? null,
+    [members, parent1Id]
+  );
 
   const handleParent1Change = (nextId: string) => {
     setParent1Id(nextId);
@@ -204,23 +244,24 @@ export function PersonFormDialog({
       setParent2Id("");
       return;
     }
-    if (nextId) {
-      setLinkAsParentOfId("");
-    }
-    // Auto-suggest Parent 1's active spouse as Parent 2 when not already set
-    const spouseRel = relationships.find(
+    setLinkAsParentOfId("");
+
+    // Pre-select the active spouse of the chosen parent (or first spouse if only former)
+    const matching = relationships.filter(
       (r) =>
-        r.type === "spouse" &&
+        (r.type === "spouse" || r.type === "former_spouse") &&
         (r.sourcePersonId === nextId || r.targetPersonId === nextId)
     );
-    if (spouseRel) {
+    const preferred =
+      matching.find((r) => r.type === "spouse") ?? matching[0] ?? null;
+    if (preferred) {
       const spouseId =
-        spouseRel.sourcePersonId === nextId
-          ? spouseRel.targetPersonId
-          : spouseRel.sourcePersonId;
-      if (spouseId !== person?.id) {
-        setParent2Id(spouseId);
-      }
+        preferred.sourcePersonId === nextId
+          ? preferred.targetPersonId
+          : preferred.sourcePersonId;
+      setParent2Id(spouseId !== person?.id ? spouseId : "");
+    } else {
+      setParent2Id("");
     }
   };
 
@@ -283,13 +324,22 @@ export function PersonFormDialog({
       if (isEditing && person) {
         await personsService.update(person.id, payload);
 
-        // Sync parent links: remove parents that were cleared/replaced, add new ones
-        const oldParentIds = currentParentRels.map((r) => r.sourcePersonId);
+        // Sync parent links: remove parents that were cleared/replaced OR whose
+        // connection type changed (biological / adoptive / step), then insert desired links.
         const toRemove = currentParentRels.filter(
-          (r) => !desiredParentIds.includes(r.sourcePersonId)
+          (r) =>
+            !desiredParentIds.includes(r.sourcePersonId) ||
+            r.type !== parentEdgeType
         );
+        const keptParentIds = currentParentRels
+          .filter(
+            (r) =>
+              desiredParentIds.includes(r.sourcePersonId) &&
+              r.type === parentEdgeType
+          )
+          .map((r) => r.sourcePersonId);
         const toAdd = desiredParentIds.filter(
-          (pid) => !oldParentIds.includes(pid)
+          (pid) => !keptParentIds.includes(pid)
         );
 
         for (const rel of toRemove) {
@@ -299,7 +349,7 @@ export function PersonFormDialog({
           await personsService.addRelationship(familyId, {
             sourcePersonId: pid,
             targetPersonId: person.id,
-            type: "parent_child",
+            type: parentEdgeType,
           });
         }
 
@@ -326,7 +376,7 @@ export function PersonFormDialog({
         await personsService.addRelationship(familyId, {
           sourcePersonId: pid,
           targetPersonId: created.id,
-          type: "parent_child",
+          type: parentEdgeType,
         });
       }
 
@@ -335,7 +385,7 @@ export function PersonFormDialog({
         await personsService.addRelationship(familyId, {
           sourcePersonId: created.id,
           targetPersonId: linkAsParentOfId,
-          type: "parent_child",
+          type: parentEdgeType,
         });
       }
 
@@ -634,9 +684,9 @@ export function PersonFormDialog({
                   </p>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="person-parent-1">Parent 1 (Optional)</Label>
+                    <Label htmlFor="person-parent-1">Parent (Optional)</Label>
                     <Select
                       id="person-parent-1"
                       className="bg-card"
@@ -644,37 +694,64 @@ export function PersonFormDialog({
                       onChange={(e) => handleParent1Change(e.target.value)}
                     >
                       <option value="">None</option>
-                      {candidateMembers
-                        .filter((m) => m.id !== parent2Id)
-                        .map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.fullName} (Gen {m.generation})
-                          </option>
-                        ))}
+                      {candidateMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.fullName} (Gen {m.generation})
+                        </option>
+                      ))}
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="person-parent-2">Parent 2 (Optional)</Label>
-                    <Select
-                      id="person-parent-2"
-                      className="bg-card"
-                      value={parent2Id}
-                      onChange={(e) => {
-                        setParent2Id(e.target.value);
-                        if (e.target.value) setLinkAsParentOfId("");
-                      }}
-                    >
-                      <option value="">None</option>
-                      {candidateMembers
-                        .filter((m) => m.id !== parent1Id)
-                        .map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.fullName} (Gen {m.generation})
+                  {(parent1Id || linkAsParentOfId) && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="person-parent-edge-type">
+                        Connection Type
+                      </Label>
+                      <Select
+                        id="person-parent-edge-type"
+                        className="bg-card"
+                        value={parentEdgeType}
+                        onChange={(e) =>
+                          setParentEdgeType(
+                            e.target.value as
+                              | "parent_child"
+                              | "adoptive_parent"
+                              | "step_parent"
+                          )
+                        }
+                      >
+                        <option value="parent_child">Biological</option>
+                        <option value="adoptive_parent">Adoptive</option>
+                        <option value="step_parent">Step</option>
+                      </Select>
+                    </div>
+                  )}
+
+                  {parent1Id && parent1Spouses.length > 0 && (
+                    <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/80 p-3">
+                      <Label htmlFor="person-parent-2">
+                        Also link with spouse / partner
+                      </Label>
+                      <Select
+                        id="person-parent-2"
+                        className="bg-card"
+                        value={parent2Id}
+                        onChange={(e) => setParent2Id(e.target.value)}
+                      >
+                        {parent1Spouses.map(({ person: spouse, type }) => (
+                          <option key={spouse.id} value={spouse.id}>
+                            {spouse.fullName}
+                            {type === "former_spouse"
+                              ? " (Former Spouse)"
+                              : " (Spouse)"}
                           </option>
                         ))}
-                    </Select>
-                  </div>
+                        <option value="">
+                          None (link to {selectedParent1?.fullName ?? "parent"} only)
+                        </option>
+                      </Select>
+                    </div>
+                  )}
                 </div>
 
                 {!isEditing && !parent1Id && !parent2Id && (
