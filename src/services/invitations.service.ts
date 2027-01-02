@@ -188,6 +188,10 @@ export const invitationsService = {
 
     await delay(260);
     const email = payload.email.trim().toLowerCase();
+    const currentEmail = restoreSession()?.user.email.trim().toLowerCase();
+    if (currentEmail && email === currentEmail) {
+      throw new Error("You cannot invite yourself to a family tree.");
+    }
     const families = loadMockFamilies();
     const family = families.find((f) => f.id === payload.familyId);
     if (!family) {
@@ -195,6 +199,15 @@ export const invitationsService = {
     }
 
     const existing = loadMockInvitations();
+    const alreadyMember = existing.some(
+      (inv) =>
+        inv.familyId === payload.familyId &&
+        inv.email.toLowerCase() === email &&
+        inv.status === "accepted"
+    );
+    if (alreadyMember) {
+      throw new Error("This user is already a member of this family tree.");
+    }
     const duplicate = existing.some(
       (inv) =>
         inv.familyId === payload.familyId &&
@@ -312,12 +325,13 @@ export const invitationsService = {
   async updateMemberRole(
     familyId: string,
     membershipId: string,
-    role: Exclude<FamilyRole, "owner">
+    role: Exclude<FamilyRole, "owner">,
+    notifyByEmail = true
   ): Promise<FamilyMemberAccess> {
     if (!USE_MOCK_API) {
       const { data } = await apiClient.put<FamilyMemberAccess>(
         `/families/${familyId}/members/${membershipId}/role`,
-        { role }
+        { role, notifyByEmail }
       );
       return data;
     }

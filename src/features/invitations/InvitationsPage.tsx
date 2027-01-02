@@ -28,6 +28,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Card,
   CardContent,
@@ -110,6 +111,8 @@ export function InvitationsPage() {
   const [updatingMembershipId, setUpdatingMembershipId] = React.useState<
     string | null
   >(null);
+  const [notifyRoleChangeByEmail, setNotifyRoleChangeByEmail] =
+    React.useState(true);
 
   React.useEffect(() => {
     if (families.length > 0 && !selectedMembersFamilyId) {
@@ -151,7 +154,7 @@ export function InvitationsPage() {
   ) => {
     setUpdatingMembershipId(membershipId);
     updateMemberRole.mutate(
-      { membershipId, role },
+      { membershipId, role, notifyByEmail: notifyRoleChangeByEmail },
       { onSettled: () => setUpdatingMembershipId(null) }
     );
   };
@@ -443,11 +446,17 @@ export function InvitationsPage() {
                   ))}
                 </Select>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {canManageRoles
-                  ? "You can update member roles for this family tree."
-                  : "View-only list. Only Owners and Admins can change roles."}
-              </p>
+              {canManageRoles ? (
+                <Checkbox
+                  label="Notify member by email on role change"
+                  checked={notifyRoleChangeByEmail}
+                  onChange={(e) => setNotifyRoleChangeByEmail(e.target.checked)}
+                />
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  View-only list. Only Owners and Admins can change roles.
+                </p>
+              )}
             </div>
           )}
 

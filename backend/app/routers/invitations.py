@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.email_service import send_invitation_email
+from app.email_service import send_invitation_email, send_role_changed_email
 from app.helpers import log_activity, new_id, require_family_access
 from app.models import FamilyMembershipModel, InvitationModel, UserModel
 from app.schemas import (
@@ -137,6 +137,7 @@ def update_family_member_role(
     family_id: str,
     membership_id: str,
     payload: UpdateMemberRoleIn,
+    background_tasks: BackgroundTasks,
     current_user: UserModel = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -170,6 +171,7 @@ def update_family_member_role(
             detail="User not found.",
         )
 
+    old_role = membership.role
     membership.role = payload.role
     log_activity(
         db,
@@ -181,6 +183,17 @@ def update_family_member_role(
     )
     db.commit()
     db.refresh(membership)
+
+    if payload.notify_by_email and old_role != payload.role:
+        background_tasks.add_task(
+            send_role_changed_email,
+            to_email=target_user.email,
+            member_name=target_user.full_name,
+            family_name=family.name,
+            old_role=old_role,
+            new_role=payload.role,
+            changed_by=current_user.full_name,
+        )
 
     return FamilyMemberAccessOut(
         membership_id=membership.id,
@@ -273,6 +286,28 @@ def send_invitation(
 ):
     family, _ = require_family_access(db, family_id, current_user, {"owner", "admin"})
     email = payload.email.strip().lower()
+
+    if email == current_user.email.strip().lower():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot invite yourself to a family tree.",
+        )
+
+    existing_user = db.query(UserModel).filter(UserModel.email == email).first()
+    if existing_user:
+        existing_membership = (
+            db.query(FamilyMembershipModel)
+            .filter(
+                FamilyMembershipModel.family_id == family_id,
+                FamilyMembershipModel.user_id == existing_user.id,
+            )
+            .first()
+        )
+        if existing_membership:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This user is already a member of this family tree.",
+            )
 
     duplicate = (
         db.query(InvitationModel)

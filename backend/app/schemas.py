@@ -232,6 +232,7 @@ class FamilyMemberAccessOut(CamelModel):
 
 class UpdateMemberRoleIn(CamelModel):
     role: Literal["admin", "editor", "viewer"]
+    notify_by_email: bool = True
 
 
 # --- Dashboard ---
