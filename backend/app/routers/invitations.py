@@ -54,6 +54,49 @@ def list_invitations(
     return [_serialize_invitation(inv) for inv in invites]
 
 
+@router.get("/invitations/incoming", response_model=list[InvitationOut])
+def list_incoming_invitations(
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List pending invitations sent to the currently signed-in user's email."""
+    user_email = current_user.email.strip().lower()
+    invites = (
+        db.query(InvitationModel)
+        .filter(
+            InvitationModel.email == user_email,
+            InvitationModel.status == "pending",
+        )
+        .order_by(InvitationModel.sent_at.desc())
+        .all()
+    )
+    return [_serialize_invitation(inv) for inv in invites]
+
+
+@router.post("/invitations/{invitation_id}/decline", response_model=InvitationOut)
+def decline_invitation(
+    invitation_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Allow the invited user to decline a pending invitation."""
+    inv = db.get(InvitationModel, invitation_id)
+    if not inv:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invitation not found or has been cancelled.",
+        )
+    if current_user.email.strip().lower() != inv.email.strip().lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only decline invitations sent to your own email address.",
+        )
+    inv.status = "declined"
+    db.commit()
+    db.refresh(inv)
+    return _serialize_invitation(inv)
+
+
 @router.get("/families/{family_id}/members", response_model=list[FamilyMemberAccessOut])
 def list_family_members(
     family_id: str,
@@ -149,6 +192,71 @@ def update_family_member_role(
         avatar_url=target_user.avatar_url,
         role=membership.role,  # type: ignore[arg-type]
     )
+
+
+@router.delete(
+    "/families/{family_id}/members/{membership_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_family_member_access(
+    family_id: str,
+    membership_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Remove an active member's access from a family tree (Owner/Admin only)."""
+    family, actor_role = require_family_access(
+        db, family_id, current_user, {"owner", "admin"}
+    )
+
+    membership = (
+        db.query(FamilyMembershipModel)
+        .filter(
+            FamilyMembershipModel.id == membership_id,
+            FamilyMembershipModel.family_id == family_id,
+        )
+        .first()
+    )
+    if not membership:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Family member access record not found.",
+        )
+
+    if membership.role == "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The owner cannot be removed from their own family tree.",
+        )
+
+    if actor_role == "admin" and membership.role == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the owner can remove another admin.",
+        )
+
+    target_user = db.get(UserModel, membership.user_id)
+    target_name = target_user.full_name if target_user else "member"
+
+    # Also clean up accepted invite record for that email so they can be re-invited cleanly later
+    if target_user:
+        db.query(InvitationModel).filter(
+            InvitationModel.family_id == family_id,
+            InvitationModel.email == target_user.email.strip().lower(),
+            InvitationModel.status == "accepted",
+        ).delete(synchronize_session=False)
+
+    log_activity(
+        db,
+        family,
+        current_user,
+        "removed access for",
+        target_name,
+        "invitation",
+    )
+    db.delete(membership)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

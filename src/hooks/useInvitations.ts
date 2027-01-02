@@ -10,8 +10,83 @@ import type { FamilyRole } from "@/types";
 
 export const invitationKeys = {
   all: ["invitations"] as const,
+  incoming: ["invitations", "incoming"] as const,
   members: (familyId: string) => ["families", familyId, "members"] as const,
 };
+
+export function useIncomingInvitations() {
+  return useQuery({
+    queryKey: invitationKeys.incoming,
+    queryFn: () => invitationsService.listIncoming(),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useAcceptInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      invitationsService.accept(invitationId),
+    onSuccess: (accepted) => {
+      queryClient.invalidateQueries({ queryKey: invitationKeys.incoming });
+      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
+      queryClient.invalidateQueries({ queryKey: familyKeys.all });
+      queryClient.invalidateQueries({ queryKey: familyKeys.dashboard });
+      queryClient.invalidateQueries({
+        queryKey: invitationKeys.members(accepted.familyId),
+      });
+      toast.success(`Joined "${accepted.familyName}"`, {
+        description: `You now have ${accepted.role} access.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast.error("Could not accept invitation", {
+        description: error.message,
+      });
+    },
+  });
+}
+
+export function useDeclineInvitation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      invitationsService.decline(invitationId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: invitationKeys.incoming });
+      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
+      queryClient.invalidateQueries({ queryKey: familyKeys.dashboard });
+      toast.success("Invitation declined");
+    },
+    onError: (error: Error) => {
+      toast.error("Could not decline invitation", {
+        description: error.message,
+      });
+    },
+  });
+}
+
+export function useRemoveMember(familyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (membershipId: string) =>
+      invitationsService.removeMember(familyId, membershipId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: invitationKeys.members(familyId),
+      });
+      queryClient.invalidateQueries({ queryKey: invitationKeys.all });
+      queryClient.invalidateQueries({ queryKey: familyKeys.all });
+      queryClient.invalidateQueries({ queryKey: familyKeys.dashboard });
+      toast.success("Member access removed");
+    },
+    onError: (error: Error) => {
+      toast.error("Could not remove member access", {
+        description: error.message,
+      });
+    },
+  });
+}
 
 export function useFamilyMembers(familyId: string | undefined) {
   return useQuery({
