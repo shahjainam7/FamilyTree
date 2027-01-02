@@ -1,9 +1,15 @@
+import json
 import logging
 import smtplib
+import urllib.error
+import urllib.request
 from email.message import EmailMessage
 
 from app.config import (
     APP_BASE_URL,
+    BREVO_API_KEY,
+    BREVO_FROM_EMAIL,
+    BREVO_FROM_NAME,
     SMTP_FROM_EMAIL,
     SMTP_FROM_NAME,
     SMTP_HOST,
@@ -16,29 +22,70 @@ from app.config import (
 logger = logging.getLogger("familyroots.email")
 
 
+def is_brevo_configured() -> bool:
+    return bool(BREVO_API_KEY and BREVO_FROM_EMAIL)
+
+
 def is_smtp_configured() -> bool:
     return bool(SMTP_HOST and SMTP_USERNAME and SMTP_PASSWORD and SMTP_FROM_EMAIL)
 
 
-def send_email(
+def _send_via_brevo(
     to_email: str,
     subject: str,
     text_body: str,
     html_body: str | None = None,
 ) -> bool:
-    """
-    Send an email via Google SMTP (or any configured SMTP server).
-    If SMTP credentials are not configured in backend/.env, logs the email
-    to the backend console instead of crashing the API request.
-    """
-    if not is_smtp_configured():
-        msg_out = (
-            f"[EMAIL SKIPPED - SMTP NOT CONFIGURED] To: {to_email} | Subject: {subject}"
-        )
+    payload: dict[str, object] = {
+        "sender": {
+            "name": BREVO_FROM_NAME,
+            "email": BREVO_FROM_EMAIL,
+        },
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "textContent": text_body,
+    }
+    if html_body:
+        payload["htmlContent"] = html_body
+
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "api-key": BREVO_API_KEY,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "FamilyRoots/1.0",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = resp.read().decode("utf-8", errors="ignore")
+            msg_out = f"[BREVO SENT] To: {to_email} | Status: {resp.status} | {body}"
+            print(msg_out, flush=True)
+            logger.info(msg_out)
+            return 200 <= resp.status < 300
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        msg_out = f"[BREVO FAILED] To: {to_email} | Status: {exc.code} | {err_body}"
         print(msg_out, flush=True)
-        logger.warning("%s\n%s", msg_out, text_body)
+        logger.error(msg_out)
+        return False
+    except Exception as exc:
+        msg_out = f"[BREVO FAILED] To: {to_email} | Error: {exc}"
+        print(msg_out, flush=True)
+        logger.error(msg_out)
         return False
 
+
+def _send_via_smtp(
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None = None,
+) -> bool:
     msg = EmailMessage()
     msg["From"] = f"{SMTP_FROM_NAME} <{SMTP_FROM_EMAIL}>"
     msg["To"] = to_email
@@ -65,6 +112,36 @@ def send_email(
         print(msg_out, flush=True)
         logger.error(msg_out)
         return False
+
+
+def send_email(
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str | None = None,
+) -> bool:
+    """
+    Send an email using Brevo HTTPS API first (recommended for Render).
+    Falls back to Google SMTP if Brevo is not configured or fails.
+    Logs to console if neither provider is configured.
+    """
+    if is_brevo_configured():
+        if _send_via_brevo(to_email, subject, text_body, html_body):
+            return True
+        if is_smtp_configured():
+            print("[EMAIL FALLBACK] Brevo failed, trying Google SMTP...", flush=True)
+            return _send_via_smtp(to_email, subject, text_body, html_body)
+        return False
+
+    if is_smtp_configured():
+        return _send_via_smtp(to_email, subject, text_body, html_body)
+
+    msg_out = (
+        f"[EMAIL SKIPPED - NO EMAIL PROVIDER CONFIGURED] To: {to_email} | Subject: {subject}"
+    )
+    print(msg_out, flush=True)
+    logger.warning("%s\n%s", msg_out, text_body)
+    return False
 
 
 def send_invitation_email(
