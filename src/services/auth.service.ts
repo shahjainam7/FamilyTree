@@ -172,6 +172,49 @@ export const authService = {
     await delay(350);
   },
 
+  async updateProfile(
+    patch: Partial<Pick<User, "fullName" | "title" | "avatarUrl">>
+  ): Promise<User> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.put<User>("/auth/me", {
+        ...(patch.fullName !== undefined ? { fullName: patch.fullName.trim() } : {}),
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.avatarUrl !== undefined ? { avatarUrl: patch.avatarUrl } : {}),
+      });
+      const storage = localStorage.getItem(USER_STORAGE_KEY)
+        ? localStorage
+        : sessionStorage;
+      storage.setItem(USER_STORAGE_KEY, JSON.stringify(data));
+      return data;
+    }
+
+    await delay(220);
+    const current = restoreSession()?.user;
+    if (!current) {
+      throw new Error("You must be signed in to update your profile.");
+    }
+    const updated: User = {
+      ...current,
+      ...(patch.fullName !== undefined ? { fullName: patch.fullName.trim() } : {}),
+      ...(patch.title !== undefined ? { title: patch.title || undefined } : {}),
+      ...(patch.avatarUrl !== undefined
+        ? { avatarUrl: patch.avatarUrl || undefined }
+        : {}),
+    };
+    const storage = localStorage.getItem(USER_STORAGE_KEY)
+      ? localStorage
+      : sessionStorage;
+    storage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
+
+    const users = loadMockUsers();
+    const idx = users.findIndex((u) => u.id === current.id);
+    if (idx !== -1) {
+      users[idx] = { ...users[idx], ...updated };
+      saveMockUsers(users);
+    }
+    return updated;
+  },
+
   logout(): void {
     clearSession();
   },

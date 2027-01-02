@@ -6,15 +6,17 @@ import { z } from "zod";
 import {
   Bell,
   FolderTree,
+  ImagePlus,
   Loader2,
   Lock,
   LogOut,
   Save,
   Shield,
+  Trash2,
   User as UserIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -97,6 +99,12 @@ export function SettingsPage() {
   const { data: families = [] } = useFamilies();
 
   const [prefs, setPrefs] = React.useState<UserPreferences>(loadPreferences);
+  const avatarInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [avatarPreview, setAvatarPreview] = React.useState<string | undefined>(
+    user?.avatarUrl
+  );
+  const [avatarError, setAvatarError] = React.useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = React.useState(false);
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -120,6 +128,8 @@ export function SettingsPage() {
       fullName: user?.fullName ?? "",
       title: user?.title ?? "",
     });
+    setAvatarPreview(user?.avatarUrl);
+    setAvatarError(null);
   }, [user, profileForm]);
 
   const updatePref = <K extends keyof UserPreferences>(
@@ -134,14 +144,48 @@ export function SettingsPage() {
     toast.success("Preference saved");
   };
 
-  const handleSaveProfile = (values: ProfileFormValues) => {
-    updateUser({
-      fullName: values.fullName,
-      title: values.title || undefined,
-    });
-    toast.success("Profile updated", {
-      description: "Your display details have been saved.",
-    });
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setAvatarError(null);
+    if (!file.type.startsWith("image/")) {
+      setAvatarError("Please choose a valid PNG, JPG, or WebP image.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError("Profile photo must be smaller than 2 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => setAvatarPreview(String(reader.result));
+    reader.onerror = () => setAvatarError("Could not read the selected image.");
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveProfile = async (values: ProfileFormValues) => {
+    if (avatarError) return;
+    setSavingProfile(true);
+    try {
+      await updateUser({
+        fullName: values.fullName,
+        title: values.title || undefined,
+        avatarUrl: avatarPreview ?? "",
+      });
+      toast.success("Profile updated", {
+        description: "Your display details and photo have been saved.",
+      });
+    } catch (error) {
+      toast.error("Could not update profile", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const handleChangePassword = async () => {
@@ -205,17 +249,69 @@ export function SettingsPage() {
                 className="space-y-5"
                 noValidate
               >
-                <div className="flex items-center gap-4 rounded-xl border border-border bg-ivory/70 p-4">
-                  <Avatar className="h-14 w-14 border-2 border-gold/50">
+                <div className="flex flex-col gap-4 rounded-xl border border-border bg-ivory/70 p-4 sm:flex-row sm:items-center">
+                  <Avatar className="h-16 w-16 shrink-0 border-2 border-gold/50">
+                    {avatarPreview && (
+                      <AvatarImage
+                        src={avatarPreview}
+                        alt={user?.fullName ?? "Account avatar"}
+                      />
+                    )}
                     <AvatarFallback className="bg-forest text-base text-ivory">
                       {getInitials(user?.fullName ?? "User")}
                     </AvatarFallback>
                   </Avatar>
-                  <div>
-                    <p className="font-serif text-lg font-semibold text-foreground">
-                      {user?.fullName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{user?.email}</p>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div>
+                      <p className="font-serif text-lg font-semibold text-foreground">
+                        {user?.fullName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {user?.email} · PNG, JPG, or WebP up to 2 MB
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleAvatarChange}
+                        className="sr-only"
+                        id="account-avatar-upload"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => avatarInputRef.current?.click()}
+                      >
+                        <ImagePlus className="h-4 w-4" />
+                        {avatarPreview ? "Change Photo" : "Upload Photo"}
+                      </Button>
+                      {avatarPreview && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => {
+                            setAvatarPreview(undefined);
+                            setAvatarError(null);
+                            if (avatarInputRef.current) {
+                              avatarInputRef.current.value = "";
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                    {avatarError && (
+                      <p className="text-xs font-medium text-destructive">
+                        {avatarError}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -258,8 +354,12 @@ export function SettingsPage() {
                   </p>
                 </div>
 
-                <Button type="submit">
-                  <Save className="h-4 w-4" />
+                <Button type="submit" disabled={savingProfile}>
+                  {savingProfile ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
                   Save Profile
                 </Button>
               </form>

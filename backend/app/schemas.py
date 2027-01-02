@@ -66,6 +66,12 @@ class ForgotPasswordIn(CamelModel):
     email: str
 
 
+class UpdateProfileIn(CamelModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    title: str | None = Field(default=None, max_length=120)
+    avatar_url: str | None = None
+
+
 # --- Families ---
 class FamilyTreeOut(CamelModel):
     id: str

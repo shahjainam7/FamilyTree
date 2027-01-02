@@ -12,7 +12,7 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -391,6 +391,9 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
               className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
             >
               <Avatar className="h-9 w-9 border-gold/50 transition-transform hover:scale-[1.03]">
+                {user?.avatarUrl && (
+                  <AvatarImage src={user.avatarUrl} alt={displayName} />
+                )}
                 <AvatarFallback className="bg-forest text-ivory">
                   {getInitials(displayName)}
                 </AvatarFallback>
