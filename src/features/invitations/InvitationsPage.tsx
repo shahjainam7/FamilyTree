@@ -11,6 +11,7 @@ import {
   Send,
   ShieldCheck,
   Trash2,
+  Users,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -22,6 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,11 +43,13 @@ import { RoleBadge } from "@/components/common/RoleBadge";
 import { useFamilies } from "@/hooks/useFamilies";
 import {
   useCancelInvitation,
+  useFamilyMembers,
   useInvitations,
   useResendInvitation,
   useSendInvitation,
+  useUpdateMemberRole,
 } from "@/hooks/useInvitations";
-import { formatRelativeDate } from "@/lib/formatters";
+import { formatRelativeDate, getInitials } from "@/lib/formatters";
 import type { FamilyRole, Invitation } from "@/types";
 
 const inviteSchema = z.object({
@@ -88,6 +92,40 @@ export function InvitationsPage() {
   const [cancellingInvite, setCancellingInvite] =
     React.useState<Invitation | null>(null);
   const [resendingId, setResendingId] = React.useState<string | null>(null);
+  const [selectedMembersFamilyId, setSelectedMembersFamilyId] =
+    React.useState<string>("");
+  const [updatingMembershipId, setUpdatingMembershipId] = React.useState<
+    string | null
+  >(null);
+
+  React.useEffect(() => {
+    if (families.length > 0 && !selectedMembersFamilyId) {
+      setSelectedMembersFamilyId(families[0].id);
+    }
+  }, [families, selectedMembersFamilyId]);
+
+  const activeMembersFamily = React.useMemo(
+    () => families.find((f) => f.id === selectedMembersFamilyId) ?? null,
+    [families, selectedMembersFamilyId]
+  );
+  const canManageRoles =
+    activeMembersFamily?.role === "owner" ||
+    activeMembersFamily?.role === "admin";
+
+  const { data: activeMembers = [], isLoading: membersLoading } =
+    useFamilyMembers(selectedMembersFamilyId || undefined);
+  const updateMemberRole = useUpdateMemberRole(selectedMembersFamilyId);
+
+  const handleRoleChange = (
+    membershipId: string,
+    role: Exclude<FamilyRole, "owner">
+  ) => {
+    setUpdatingMembershipId(membershipId);
+    updateMemberRole.mutate(
+      { membershipId, role },
+      { onSettled: () => setUpdatingMembershipId(null) }
+    );
+  };
 
   const invitableFamilies = React.useMemo(
     () => families.filter((f) => f.role === "owner" || f.role === "admin"),
@@ -274,9 +312,16 @@ export function InvitationsPage() {
         </Card>
       </div>
 
-      {/* Pending & Accepted Invitations */}
-      <Tabs defaultValue="pending">
+      {/* Active Members & Invitations */}
+      <Tabs defaultValue="members">
         <TabsList>
+          <TabsTrigger value="members">
+            <Users className="h-3.5 w-3.5" />
+            Active Members
+            <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+              {activeMembers.length}
+            </Badge>
+          </TabsTrigger>
           <TabsTrigger value="pending">
             <Clock className="h-3.5 w-3.5" />
             Pending
@@ -292,6 +337,109 @@ export function InvitationsPage() {
             </Badge>
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="members" className="space-y-4">
+          {families.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="w-full sm:w-72">
+                <Select
+                  aria-label="Select family tree to view members"
+                  value={selectedMembersFamilyId}
+                  onChange={(e) => setSelectedMembersFamilyId(e.target.value)}
+                  className="h-9 bg-ivory/70 font-medium"
+                >
+                  {families.map((fam) => (
+                    <option key={fam.id} value={fam.id}>
+                      {fam.name} ({fam.role})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {canManageRoles
+                  ? "You can update member roles for this family tree."
+                  : "View-only list. Only Owners and Admins can change roles."}
+              </p>
+            </div>
+          )}
+
+          {membersLoading ? (
+            <Skeleton className="h-44 w-full rounded-xl" />
+          ) : activeMembers.length === 0 ? (
+            <EmptyState
+              icon={<Users className="h-6 w-6" />}
+              title="No active members found"
+              description="Accepted collaborators for this family tree will appear here."
+            />
+          ) : (
+            <Card className="overflow-hidden">
+              <ul className="divide-y divide-border/70">
+                {activeMembers.map((member) => {
+                  const isOwner = member.role === "owner";
+                  const isUpdating =
+                    updatingMembershipId === member.membershipId;
+
+                  return (
+                    <li
+                      key={member.membershipId}
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar className="h-10 w-10 shrink-0 border-gold/40">
+                          {member.avatarUrl && (
+                            <AvatarImage
+                              src={member.avatarUrl}
+                              alt={member.fullName}
+                            />
+                          )}
+                          <AvatarFallback className="bg-sage-soft text-xs font-semibold text-forest">
+                            {getInitials(member.fullName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {member.fullName}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {member.email}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 self-start sm:self-center">
+                        {canManageRoles && !isOwner ? (
+                          <div className="flex items-center gap-2">
+                            {isUpdating && (
+                              <Loader2 className="h-4 w-4 animate-spin text-forest" />
+                            )}
+                            <Select
+                              aria-label={`Role for ${member.fullName}`}
+                              value={member.role}
+                              disabled={isUpdating}
+                              onChange={(e) =>
+                                handleRoleChange(
+                                  member.membershipId,
+                                  e.target.value as Exclude<FamilyRole, "owner">
+                                )
+                              }
+                              className="h-9 w-32 bg-ivory/70 text-xs font-medium"
+                            >
+                              <option value="admin">Admin</option>
+                              <option value="editor">Editor</option>
+                              <option value="viewer">Viewer</option>
+                            </Select>
+                          </div>
+                        ) : (
+                          <RoleBadge role={member.role} />
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
+        </TabsContent>
 
         <TabsContent value="pending">
           {isLoading ? (

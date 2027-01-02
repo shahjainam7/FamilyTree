@@ -13,3 +13,4 @@ backend/*.db
 backend/uploads
 __pycache__
 *.pyc
+required_improvements.txt

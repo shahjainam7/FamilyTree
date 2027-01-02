@@ -161,6 +161,17 @@ export interface Invitation {
   sentAt: string;
 }
 
+export interface FamilyMemberAccess {
+  membershipId: string;
+  userId: string;
+  familyId: string;
+  familyName: string;
+  fullName: string;
+  email: string;
+  avatarUrl?: string;
+  role: FamilyRole;
+}
+
 export interface ActivityItem {
   id: string;
   familyId: string;

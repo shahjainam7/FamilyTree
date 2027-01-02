@@ -1,5 +1,6 @@
 import type {
   ActivityItem,
+  FamilyMemberAccess,
   FamilyRole,
   Invitation,
 } from "@/types";
@@ -221,5 +222,71 @@ export const invitationsService = {
       "cancelled invitation for",
       target.email
     );
+  },
+
+  async listMembers(familyId: string): Promise<FamilyMemberAccess[]> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.get<FamilyMemberAccess[]>(
+        `/families/${familyId}/members`
+      );
+      return data;
+    }
+
+    await delay(180);
+    const family = loadMockFamilies().find((f) => f.id === familyId);
+    const sessionUser = restoreSession()?.user;
+    const ownerEntry: FamilyMemberAccess = {
+      membershipId: `mem-owner-${familyId}`,
+      userId: sessionUser?.id ?? "user-1",
+      familyId,
+      familyName: family?.name ?? "Family Tree",
+      fullName: sessionUser?.fullName ?? "Elena Whitaker",
+      email: sessionUser?.email ?? "elena.whitaker@example.com",
+      avatarUrl: sessionUser?.avatarUrl,
+      role: family?.role ?? "owner",
+    };
+
+    const accepted = loadMockInvitations()
+      .filter((inv) => inv.familyId === familyId && inv.status === "accepted")
+      .map<FamilyMemberAccess>((inv) => ({
+        membershipId: `mem-${inv.id}`,
+        userId: `u-${inv.id}`,
+        familyId: inv.familyId,
+        familyName: inv.familyName,
+        fullName: inv.email.split("@")[0],
+        email: inv.email,
+        role: inv.role,
+      }));
+
+    return [ownerEntry, ...accepted];
+  },
+
+  async updateMemberRole(
+    familyId: string,
+    membershipId: string,
+    role: Exclude<FamilyRole, "owner">
+  ): Promise<FamilyMemberAccess> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.put<FamilyMemberAccess>(
+        `/families/${familyId}/members/${membershipId}/role`,
+        { role }
+      );
+      return data;
+    }
+
+    await delay(200);
+    const invId = membershipId.replace(/^mem-/, "");
+    const items = loadMockInvitations();
+    const idx = items.findIndex((i) => i.id === invId);
+    if (idx !== -1) {
+      items[idx] = { ...items[idx], role };
+      saveMockInvitations(items);
+    }
+    const members = await invitationsService.listMembers(familyId);
+    const found = members.find((m) => m.membershipId === membershipId);
+    if (!found) {
+      throw new Error("Member access record not found.");
+    }
+    return found;
   },
 };

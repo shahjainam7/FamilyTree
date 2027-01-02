@@ -7,7 +7,12 @@ from app.database import get_db
 from app.email_service import send_invitation_email
 from app.helpers import log_activity, new_id, require_family_access
 from app.models import FamilyMembershipModel, InvitationModel, UserModel
-from app.schemas import CreateInvitationIn, InvitationOut
+from app.schemas import (
+    CreateInvitationIn,
+    FamilyMemberAccessOut,
+    InvitationOut,
+    UpdateMemberRoleIn,
+)
 from app.security import get_current_user
 
 router = APIRouter(tags=["Invitations"])
@@ -47,6 +52,103 @@ def list_invitations(
         .all()
     )
     return [_serialize_invitation(inv) for inv in invites]
+
+
+@router.get("/families/{family_id}/members", response_model=list[FamilyMemberAccessOut])
+def list_family_members(
+    family_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List active members and their roles for a family tree (readable by any member)."""
+    family, _ = require_family_access(db, family_id, current_user)
+    rows = (
+        db.query(FamilyMembershipModel, UserModel)
+        .join(UserModel, UserModel.id == FamilyMembershipModel.user_id)
+        .filter(FamilyMembershipModel.family_id == family_id)
+        .all()
+    )
+    role_rank = {"owner": 0, "admin": 1, "editor": 2, "viewer": 3}
+    members = [
+        FamilyMemberAccessOut(
+            membership_id=membership.id,
+            user_id=user.id,
+            family_id=family.id,
+            family_name=family.name,
+            full_name=user.full_name,
+            email=user.email,
+            avatar_url=user.avatar_url,
+            role=membership.role,  # type: ignore[arg-type]
+        )
+        for membership, user in rows
+    ]
+    members.sort(key=lambda m: (role_rank.get(m.role, 9), m.full_name.lower()))
+    return members
+
+
+@router.put(
+    "/families/{family_id}/members/{membership_id}/role",
+    response_model=FamilyMemberAccessOut,
+)
+def update_family_member_role(
+    family_id: str,
+    membership_id: str,
+    payload: UpdateMemberRoleIn,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Update an active member's role (Owner and Admin only)."""
+    family, _ = require_family_access(db, family_id, current_user, {"owner", "admin"})
+
+    membership = (
+        db.query(FamilyMembershipModel)
+        .filter(
+            FamilyMembershipModel.id == membership_id,
+            FamilyMembershipModel.family_id == family_id,
+        )
+        .first()
+    )
+    if not membership:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Family member access record not found.",
+        )
+
+    if membership.role == "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The owner role cannot be modified.",
+        )
+
+    target_user = db.get(UserModel, membership.user_id)
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found.",
+        )
+
+    membership.role = payload.role
+    log_activity(
+        db,
+        family,
+        current_user,
+        f"changed role to {payload.role} for",
+        target_user.full_name,
+        "invitation",
+    )
+    db.commit()
+    db.refresh(membership)
+
+    return FamilyMemberAccessOut(
+        membership_id=membership.id,
+        user_id=target_user.id,
+        family_id=family.id,
+        family_name=family.name,
+        full_name=target_user.full_name,
+        email=target_user.email,
+        avatar_url=target_user.avatar_url,
+        role=membership.role,  # type: ignore[arg-type]
+    )
 
 
 @router.post(

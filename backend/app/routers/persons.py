@@ -309,6 +309,57 @@ def add_relationship(
         type=payload.type,
     )
     db.add(rel)
+    db.flush()
+
+    # When linking two spouses, automatically connect any child that currently
+    # has ONLY one of them as a parent so both parents share the child in the DB
+    # and the tree renders the child from the center union heart.
+    if payload.type == "spouse":
+        pair = (payload.source_person_id, payload.target_person_id)
+        for current_parent_id, other_parent_id in (
+            (pair[0], pair[1]),
+            (pair[1], pair[0]),
+        ):
+            parent_edges = (
+                db.query(RelationshipModel)
+                .filter(
+                    RelationshipModel.family_id == family_id,
+                    RelationshipModel.source_person_id == current_parent_id,
+                    RelationshipModel.type.in_(
+                        ["parent_child", "adoptive_parent", "step_parent"]
+                    ),
+                )
+                .all()
+            )
+            for edge in parent_edges:
+                child_id = edge.target_person_id
+                # Only auto-link if the child does not already have a second parent
+                existing_parents = (
+                    db.query(RelationshipModel)
+                    .filter(
+                        RelationshipModel.family_id == family_id,
+                        RelationshipModel.target_person_id == child_id,
+                        RelationshipModel.type.in_(
+                            ["parent_child", "adoptive_parent", "step_parent"]
+                        ),
+                    )
+                    .all()
+                )
+                if len(existing_parents) == 1 and existing_parents[0].source_person_id == current_parent_id:
+                    already_linked = any(
+                        p.source_person_id == other_parent_id for p in existing_parents
+                    )
+                    if not already_linked and other_parent_id != child_id:
+                        db.add(
+                            RelationshipModel(
+                                id=new_id("r"),
+                                family_id=family_id,
+                                source_person_id=other_parent_id,
+                                target_person_id=child_id,
+                                type="parent_child",
+                            )
+                        )
+
     family.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(rel)

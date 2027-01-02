@@ -267,18 +267,22 @@ function FamilyTreeCanvas() {
     ]
   );
 
-  // Re-run ELK layout when tree data or search/selection changes
+  // Re-run layout when tree data, relationships, or search/selection changes
   const previousFamilyRef = React.useRef<string>("");
   const previousCountRef = React.useRef<number>(0);
+  const previousRelCountRef = React.useRef<number>(0);
 
   React.useEffect(() => {
     const familyChanged = previousFamilyRef.current !== activeFamilyId;
-    const countChanged = previousCountRef.current !== persons.length;
+    const countChanged =
+      previousCountRef.current !== persons.length ||
+      previousRelCountRef.current !== relationships.length;
     previousFamilyRef.current = activeFamilyId;
     previousCountRef.current = persons.length;
+    previousRelCountRef.current = relationships.length;
 
     void runLayout(familyChanged || countChanged);
-  }, [activeFamilyId, persons.length, runLayout]);
+  }, [activeFamilyId, persons.length, relationships.length, runLayout]);
 
   // Center canvas on the first search match when the user presses Enter
   const handleSearchSubmit = (e: React.FormEvent) => {

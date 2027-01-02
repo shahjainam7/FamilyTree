@@ -219,6 +219,21 @@ class CreateInvitationIn(CamelModel):
     role: Literal["admin", "editor", "viewer"] = "editor"
 
 
+class FamilyMemberAccessOut(CamelModel):
+    membership_id: str
+    user_id: str
+    family_id: str
+    family_name: str
+    full_name: str
+    email: str
+    avatar_url: str | None = None
+    role: FamilyRole
+
+
+class UpdateMemberRoleIn(CamelModel):
+    role: Literal["admin", "editor", "viewer"]
+
+
 # --- Dashboard ---
 class ActivityItemOut(CamelModel):
     id: str
