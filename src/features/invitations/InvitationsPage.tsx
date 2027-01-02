@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
+  Check,
   CheckCircle2,
   Clock,
   Loader2,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -40,17 +42,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/common/EmptyState";
 import { RoleBadge } from "@/components/common/RoleBadge";
+import { useNavigate } from "react-router-dom";
 import { useFamilies } from "@/hooks/useFamilies";
 import {
+  useAcceptInvitation,
   useCancelInvitation,
+  useDeclineInvitation,
   useFamilyMembers,
+  useIncomingInvitations,
   useInvitations,
+  useRemoveMember,
   useResendInvitation,
   useSendInvitation,
   useUpdateMemberRole,
 } from "@/hooks/useInvitations";
 import { formatRelativeDate, getInitials } from "@/lib/formatters";
-import type { FamilyRole, Invitation } from "@/types";
+import type { FamilyMemberAccess, FamilyRole, Invitation } from "@/types";
 
 const inviteSchema = z.object({
   familyId: z.string().min(1, "Please select a family tree."),
@@ -83,14 +90,20 @@ const ROLE_GUIDE: Array<{
 ];
 
 export function InvitationsPage() {
+  const navigate = useNavigate();
   const { data: families = [] } = useFamilies();
   const { data: invitations = [], isLoading } = useInvitations();
+  const { data: incomingInvites = [] } = useIncomingInvitations();
+  const acceptInvite = useAcceptInvitation();
+  const declineInvite = useDeclineInvitation();
   const sendInvitation = useSendInvitation();
   const resendInvitation = useResendInvitation();
   const cancelInvitation = useCancelInvitation();
 
   const [cancellingInvite, setCancellingInvite] =
     React.useState<Invitation | null>(null);
+  const [removingMember, setRemovingMember] =
+    React.useState<FamilyMemberAccess | null>(null);
   const [resendingId, setResendingId] = React.useState<string | null>(null);
   const [selectedMembersFamilyId, setSelectedMembersFamilyId] =
     React.useState<string>("");
@@ -123,6 +136,14 @@ export function InvitationsPage() {
     refetch: refetchMembers,
   } = useFamilyMembers(effectiveMembersFamilyId || undefined);
   const updateMemberRole = useUpdateMemberRole(effectiveMembersFamilyId);
+  const removeMember = useRemoveMember(effectiveMembersFamilyId);
+
+  const handleConfirmRemoveMember = () => {
+    if (!removingMember) return;
+    removeMember.mutate(removingMember.membershipId, {
+      onSuccess: () => setRemovingMember(null),
+    });
+  };
 
   const handleRoleChange = (
     membershipId: string,
@@ -204,6 +225,65 @@ export function InvitationsPage() {
         Invite relatives to explore or collaborate on your family trees with
         role-based permissions.
       </p>
+
+      {/* Incoming invitations for this signed-in user */}
+      {incomingInvites.length > 0 && (
+        <Card className="border-gold/60 bg-gold-soft/35">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <MailPlus className="h-4 w-4 text-forest" />
+              Invitations Waiting for You
+            </CardTitle>
+            <CardDescription>
+              Accept an invitation below to join that family tree right away.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {incomingInvites.map((inv) => (
+              <div
+                key={inv.id}
+                className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {inv.familyName}
+                    </p>
+                    <RoleBadge role={inv.role} />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Invited by {inv.invitedBy} · {formatRelativeDate(inv.sentAt)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    disabled={acceptInvite.isPending || declineInvite.isPending}
+                    onClick={() =>
+                      acceptInvite.mutate(inv.id, {
+                        onSuccess: (accepted) =>
+                          navigate(`/families/${accepted.familyId}`),
+                      })
+                    }
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Accept
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={acceptInvite.isPending || declineInvite.isPending}
+                    onClick={() => declineInvite.mutate(inv.id)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Decline
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: Send invitation form */}
@@ -446,12 +526,26 @@ export function InvitationsPage() {
                                   e.target.value as Exclude<FamilyRole, "owner">
                                 )
                               }
-                              className="h-9 w-32 bg-ivory/70 text-xs font-medium"
+                              className="h-9 w-28 bg-ivory/70 text-xs font-medium"
                             >
                               <option value="admin">Admin</option>
                               <option value="editor">Editor</option>
                               <option value="viewer">Viewer</option>
                             </Select>
+                            {(activeMembersFamily?.role === "owner" ||
+                              member.role !== "admin") && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Remove ${member.fullName} from ${member.familyName}`}
+                                title="Remove access"
+                                onClick={() => setRemovingMember(member)}
+                                className="h-9 w-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
                           </div>
                         ) : (
                           <RoleBadge role={member.role} />
@@ -566,6 +660,49 @@ export function InvitationsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Remove member access confirmation dialog */}
+      <AlertDialog
+        open={Boolean(removingMember)}
+        onOpenChange={(open) => {
+          if (!open) setRemovingMember(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove member access?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will revoke{" "}
+              <span className="font-semibold text-foreground">
+                {removingMember?.fullName}
+              </span>
+              &apos;s access to{" "}
+              <span className="font-semibold text-foreground">
+                {removingMember?.familyName}
+              </span>
+              . They will no longer be able to view or edit this family tree
+              unless re-invited.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removeMember.isPending}>
+              Keep Member
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={removeMember.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                handleConfirmRemoveMember();
+              }}
+            >
+              {removeMember.isPending && (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              )}
+              Remove Access
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Cancel confirmation dialog */}
       <AlertDialog

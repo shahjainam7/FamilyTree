@@ -82,6 +82,54 @@ export interface InvitationInfo extends Invitation {
  *   DELETE /invitations/{id}
  */
 export const invitationsService = {
+  async listIncoming(): Promise<Invitation[]> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.get<Invitation[]>(
+        "/invitations/incoming"
+      );
+      return data;
+    }
+
+    await delay(160);
+    const email = restoreSession()?.user.email.trim().toLowerCase();
+    if (!email) return [];
+    return loadMockInvitations().filter(
+      (inv) => inv.status === "pending" && inv.email.toLowerCase() === email
+    );
+  },
+
+  async decline(invitationId: string): Promise<Invitation> {
+    if (!USE_MOCK_API) {
+      const { data } = await apiClient.post<Invitation>(
+        `/invitations/${invitationId}/decline`
+      );
+      return data;
+    }
+
+    await delay(180);
+    const items = loadMockInvitations();
+    const idx = items.findIndex((i) => i.id === invitationId);
+    if (idx === -1) throw new Error("Invitation not found.");
+    const updated: Invitation = { ...items[idx], status: "declined" };
+    const next = [...items];
+    next[idx] = updated;
+    saveMockInvitations(next);
+    return updated;
+  },
+
+  async removeMember(familyId: string, membershipId: string): Promise<void> {
+    if (!USE_MOCK_API) {
+      await apiClient.delete(
+        `/families/${familyId}/members/${membershipId}`
+      );
+      return;
+    }
+
+    await delay(180);
+    const invId = membershipId.replace(/^mem-/, "");
+    saveMockInvitations(loadMockInvitations().filter((i) => i.id !== invId));
+  },
+
   async getInfo(invitationId: string): Promise<InvitationInfo> {
     if (!USE_MOCK_API) {
       const { data } = await apiClient.get<InvitationInfo>(

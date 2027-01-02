@@ -2,14 +2,17 @@ import * as React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
+  Check,
   ChevronRight,
   FolderTree,
+  Loader2,
   LogOut,
   Menu,
   Plus,
   Search,
   Settings,
   User as UserIcon,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -28,6 +31,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useFamilies } from "@/hooks/useFamilies";
+import {
+  useAcceptInvitation,
+  useDeclineInvitation,
+  useIncomingInvitations,
+} from "@/hooks/useInvitations";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useAppShell } from "@/layouts/AppShellContext";
 import { getInitials, formatRelativeDate } from "@/lib/formatters";
@@ -50,6 +58,9 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
   const { user, logout } = useAuth();
   const { openCreateFamily, globalSearch, setGlobalSearch } = useAppShell();
   const { data: families = [] } = useFamilies();
+  const { data: incomingInvites = [] } = useIncomingInvitations();
+  const acceptInvite = useAcceptInvitation();
+  const declineInvite = useDeclineInvitation();
   const displayName = user?.fullName ?? "Guest";
   const displayEmail = user?.email ?? "";
 
@@ -58,7 +69,8 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
   );
   const [searchFocused, setSearchFocused] = React.useState(false);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount =
+    notifications.filter((n) => !n.read).length + incomingInvites.length;
 
   // Derive page title & breadcrumbs cleanly from the current route
   const { title, breadcrumbs } = React.useMemo<{
@@ -341,7 +353,56 @@ export function TopNavbar({ onOpenMobileMenu }: TopNavbarProps) {
                 </button>
               )}
             </div>
-            <div className="max-h-80 overflow-y-auto divide-y divide-border/70">
+            <div className="max-h-96 overflow-y-auto divide-y divide-border/70">
+              {incomingInvites.map((inv) => (
+                <div
+                  key={inv.id}
+                  className="flex flex-col gap-2 bg-gold-soft/45 px-4 py-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Family Tree Invitation
+                    </span>
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-forest" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong className="text-foreground">{inv.invitedBy}</strong>{" "}
+                    invited you to join{" "}
+                    <strong className="text-foreground">{inv.familyName}</strong>{" "}
+                    as <span className="capitalize font-medium">{inv.role}</span>.
+                  </p>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <Button
+                      size="sm"
+                      className="h-7 px-2.5 text-[11px]"
+                      disabled={acceptInvite.isPending || declineInvite.isPending}
+                      onClick={() =>
+                        acceptInvite.mutate(inv.id, {
+                          onSuccess: (accepted) =>
+                            navigate(`/families/${accepted.familyId}`),
+                        })
+                      }
+                    >
+                      {acceptInvite.isPending ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Check className="h-3 w-3" />
+                      )}
+                      Accept
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 bg-card px-2.5 text-[11px]"
+                      disabled={acceptInvite.isPending || declineInvite.isPending}
+                      onClick={() => declineInvite.mutate(inv.id)}
+                    >
+                      <X className="h-3 w-3" />
+                      Decline
+                    </Button>
+                  </div>
+                </div>
+              ))}
               {notifications.map((item) => (
                 <button
                   key={item.id}
