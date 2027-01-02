@@ -17,9 +17,28 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useCreatePerson, useUpdatePerson } from "@/hooks/usePersons";
-import type { Person } from "@/types";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  personKeys,
+  useFamilyPersons,
+  useFamilyRelationships,
+} from "@/hooks/usePersons";
+import { familyKeys } from "@/hooks/useFamilies";
+import { personsService } from "@/services/persons.service";
+import type { Person, Relationship } from "@/types";
 import { getInitials } from "@/lib/formatters";
+
+const EMPTY_MEMBERS: Person[] = [];
+const EMPTY_RELS: Relationship[] = [];
+
+function isParentEdge(type: Relationship["type"]): boolean {
+  return (
+    type === "parent_child" ||
+    type === "adoptive_parent" ||
+    type === "step_parent"
+  );
+}
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -89,9 +108,38 @@ export function PersonFormDialog({
   defaultGeneration = 1,
 }: PersonFormDialogProps) {
   const isEditing = Boolean(person);
-  const createPerson = useCreatePerson(familyId);
-  const updatePerson = useUpdatePerson(familyId);
-  const isSubmitting = createPerson.isPending || updatePerson.isPending;
+  const queryClient = useQueryClient();
+  const { data: members = EMPTY_MEMBERS } = useFamilyPersons(
+    open ? familyId : undefined
+  );
+  const { data: relationships = EMPTY_RELS } = useFamilyRelationships(
+    open ? familyId : undefined
+  );
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const [parent1Id, setParent1Id] = React.useState("");
+  const [parent2Id, setParent2Id] = React.useState("");
+  const [linkAsParentOfId, setLinkAsParentOfId] = React.useState("");
+
+  const candidateMembers = React.useMemo(
+    () =>
+      members
+        .filter((m) => m.id !== person?.id)
+        .sort((a, b) =>
+          a.generation !== b.generation
+            ? a.generation - b.generation
+            : a.fullName.localeCompare(b.fullName)
+        ),
+    [members, person?.id]
+  );
+
+  // Current parent relationship rows when editing an existing member
+  const currentParentRels = React.useMemo(() => {
+    if (!person) return [];
+    return relationships.filter(
+      (r) => isParentEdge(r.type) && r.targetPersonId === person.id
+    );
+  }, [relationships, person]);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [photoPreview, setPhotoPreview] = React.useState<string | undefined>(
@@ -144,8 +192,37 @@ export function PersonFormDialog({
       });
       setPhotoPreview(person?.photoUrl);
       setPhotoError(null);
+      setParent1Id(currentParentRels[0]?.sourcePersonId ?? "");
+      setParent2Id(currentParentRels[1]?.sourcePersonId ?? "");
+      setLinkAsParentOfId("");
     }
-  }, [open, person, defaultGeneration, reset]);
+  }, [open, person, defaultGeneration, reset, currentParentRels]);
+
+  const handleParent1Change = (nextId: string) => {
+    setParent1Id(nextId);
+    if (!nextId) {
+      setParent2Id("");
+      return;
+    }
+    if (nextId) {
+      setLinkAsParentOfId("");
+    }
+    // Auto-suggest Parent 1's active spouse as Parent 2 when not already set
+    const spouseRel = relationships.find(
+      (r) =>
+        r.type === "spouse" &&
+        (r.sourcePersonId === nextId || r.targetPersonId === nextId)
+    );
+    if (spouseRel) {
+      const spouseId =
+        spouseRel.sourcePersonId === nextId
+          ? spouseRel.targetPersonId
+          : spouseRel.sourcePersonId;
+      if (spouseId !== person?.id) {
+        setParent2Id(spouseId);
+      }
+    }
+  };
 
   const currentName = watch("fullName");
   const isDeceasedChecked = Boolean(watch("isDeceased"));
@@ -178,7 +255,7 @@ export function PersonFormDialog({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const onSubmit = (values: PersonFormValues) => {
+  const onSubmit = async (values: PersonFormValues) => {
     if (photoError) return;
     const parsedOrder =
       values.birthOrder && values.birthOrder.trim()
@@ -197,17 +274,94 @@ export function PersonFormDialog({
       photoUrl: photoPreview ?? "",
     };
 
-    if (isEditing && person) {
-      updatePerson.mutate(
-        { personId: person.id, payload },
-        { onSuccess: () => onOpenChange(false) }
-      );
-      return;
-    }
+    const desiredParentIds = Array.from(
+      new Set([parent1Id, parent2Id].filter(Boolean))
+    );
 
-    createPerson.mutate(payload, {
-      onSuccess: () => onOpenChange(false),
-    });
+    setIsSubmitting(true);
+    try {
+      if (isEditing && person) {
+        await personsService.update(person.id, payload);
+
+        // Sync parent links: remove parents that were cleared/replaced, add new ones
+        const oldParentIds = currentParentRels.map((r) => r.sourcePersonId);
+        const toRemove = currentParentRels.filter(
+          (r) => !desiredParentIds.includes(r.sourcePersonId)
+        );
+        const toAdd = desiredParentIds.filter(
+          (pid) => !oldParentIds.includes(pid)
+        );
+
+        for (const rel of toRemove) {
+          await personsService.removeRelationship(rel.id);
+        }
+        for (const pid of toAdd) {
+          await personsService.addRelationship(familyId, {
+            sourcePersonId: pid,
+            targetPersonId: person.id,
+            type: "parent_child",
+          });
+        }
+
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: personKeys.byFamily(familyId) }),
+          queryClient.invalidateQueries({ queryKey: personKeys.detail(person.id) }),
+          queryClient.invalidateQueries({
+            queryKey: personKeys.relationships(familyId),
+          }),
+          queryClient.invalidateQueries({ queryKey: familyKeys.detail(familyId) }),
+          queryClient.invalidateQueries({ queryKey: familyKeys.all }),
+          queryClient.invalidateQueries({ queryKey: familyKeys.dashboard }),
+        ]);
+
+        toast.success(`${values.fullName} updated`);
+        onOpenChange(false);
+        return;
+      }
+
+      const created = await personsService.create(familyId, payload);
+
+      // Connect new member to selected parent(s)
+      for (const pid of desiredParentIds) {
+        await personsService.addRelationship(familyId, {
+          sourcePersonId: pid,
+          targetPersonId: created.id,
+          type: "parent_child",
+        });
+      }
+
+      // Or connect new member as a parent of an existing member
+      if (!desiredParentIds.length && linkAsParentOfId) {
+        await personsService.addRelationship(familyId, {
+          sourcePersonId: created.id,
+          targetPersonId: linkAsParentOfId,
+          type: "parent_child",
+        });
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: personKeys.byFamily(familyId) }),
+        queryClient.invalidateQueries({
+          queryKey: personKeys.relationships(familyId),
+        }),
+        queryClient.invalidateQueries({ queryKey: familyKeys.detail(familyId) }),
+        queryClient.invalidateQueries({ queryKey: familyKeys.all }),
+        queryClient.invalidateQueries({ queryKey: familyKeys.dashboard }),
+      ]);
+
+      toast.success(`${created.fullName} added to the family`);
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(
+        isEditing ? "Could not update profile" : "Could not add family member",
+        {
+          description:
+            error instanceof Error ? error.message : "Please try again.",
+        }
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -466,6 +620,85 @@ export function PersonFormDialog({
                 </p>
               )}
             </div>
+
+            {candidateMembers.length > 0 && (
+              <div className="space-y-3 rounded-xl border border-border bg-ivory/70 p-4 sm:col-span-2">
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    Family Connection
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {isEditing
+                      ? "Update which parent(s) this member is connected to in the tree."
+                      : "Connect this member as a child of existing parent(s) — or as a parent of an existing member."}
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="person-parent-1">Parent 1 (Optional)</Label>
+                    <Select
+                      id="person-parent-1"
+                      className="bg-card"
+                      value={parent1Id}
+                      onChange={(e) => handleParent1Change(e.target.value)}
+                    >
+                      <option value="">None</option>
+                      {candidateMembers
+                        .filter((m) => m.id !== parent2Id)
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.fullName} (Gen {m.generation})
+                          </option>
+                        ))}
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="person-parent-2">Parent 2 (Optional)</Label>
+                    <Select
+                      id="person-parent-2"
+                      className="bg-card"
+                      value={parent2Id}
+                      onChange={(e) => {
+                        setParent2Id(e.target.value);
+                        if (e.target.value) setLinkAsParentOfId("");
+                      }}
+                    >
+                      <option value="">None</option>
+                      {candidateMembers
+                        .filter((m) => m.id !== parent1Id)
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.fullName} (Gen {m.generation})
+                          </option>
+                        ))}
+                    </Select>
+                  </div>
+                </div>
+
+                {!isEditing && !parent1Id && !parent2Id && (
+                  <div className="space-y-1.5 border-t border-border/60 pt-3">
+                    <Label htmlFor="person-child-link">
+                      Or add as Parent of existing member (Optional)
+                    </Label>
+                    <Select
+                      id="person-child-link"
+                      className="bg-card"
+                      value={linkAsParentOfId}
+                      onChange={(e) => setLinkAsParentOfId(e.target.value)}
+                    >
+                      <option value="">None (standalone member)</option>
+                      {candidateMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.fullName} (Gen {m.generation})
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <DialogFooter className="pt-2">
